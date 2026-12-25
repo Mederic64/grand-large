@@ -1,0 +1,129 @@
+# Grand Large
+
+An independent, local-first inventory and maintenance helper for players of **ONE PIECE TREASURE CRUISE** (OPTC).
+
+**Version:** 2026.12.25-01 · Date-based release numbering: YYYY.MM.DD-NN.
+
+Grand Large helps maintain an inventory of individual character copies, review duplicates, plan power-ups, and record actions already performed in the game. It does not connect to a game account, control the game, automate gameplay, sell characters, or execute a power-up.
+
+> **Source-only edition:** no game artwork, roster database, image signatures, trained visual models, personal inventory, screenshots, save files, or player-specific default policies are distributed in this repository. The public edition starts in manual mode. For automatic visual matching and catalog-based evolution recommendations, you may build locally with a resource pack you are authorized to use. See [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Features
+
+- Local inventory with separate instance IDs (such as P0001) and manually recorded OPTC numbers.
+- Screenshot grid cropping, visual comparison, favorite sorting, and manual level and upgrade tracking.
+- Exact-number duplicate review. With an authorized local catalog, evolution-line recommendations and alternative-form preservation are available as well.
+- Compact and detailed power-up views, page-size selection, top and bottom pagination, and bulk review of level limit break (LLB) and Potential Abilities.
+- Screenshot reconciliation that proposes or accepts explicit matches and additions, without deleting units based on absence from a screenshot.
+- User-controlled reservations, completed power-up and sale records, and a journal with guarded undo and slot counts.
+- JSON and ZIP backups, optional lightweight backups, and ODS spreadsheet export.
+- French and English interface, with Japanese and Simplified Chinese beta locales. Some advanced strings may fall back to English or French. Locally provided catalog names are displayed as supplied.
+
+**Important:** in manual mode, enter the character ID and level yourself. Automatic catalog identification, favorite recognition and numeric OCR require compatible local resources. LLB estimates never establish Potential Abilities or prove that a copy may be consumed. Always verify in-game compatibility and keep useful alternative forms.
+
+## Getting started
+
+### Open the source-only app
+
+Open index.html in a recent browser. If your browser restricts local-file script loading, run this from the repository directory (Python 3 required):
+
+~~~sh
+python -m http.server 8000 --bind 127.0.0.1
+~~~
+
+Open http://127.0.0.1:8000. The app runs in the browser; this local web server only serves the static files. No package installation is required.
+
+### Build a standalone file
+
+~~~sh
+python scripts/build.py
+~~~
+
+Open dist/Grand-Large-2026.12.25-01.html. This default build also contains no catalog or game imagery. The generated dist/ directory is ignored by Git.
+
+### Optional private resource pack
+
+If you have a resource pack that you are authorized to use, put it in the ignored private/ directory and explicitly supply it:
+
+~~~sh
+python scripts/build.py --resources private/resources.json
+~~~
+
+The output is dist/Grand-Large-2026.12.25-01-local.html. It is a **private build**, not a public release. The build process does not fetch files or evaluate external resource code.
+
+If you already hold an earlier standalone Grand Large HTML containing compatible resource literals, and are authorized to use that material, the local migration helper can separate only its resource tables and models without bringing inventory records into the source repository:
+
+~~~sh
+python scripts/prepare_local_pack.py /path/to/your-local-copy.html --authorized
+python scripts/build.py --resources private/resources.json
+~~~
+
+Do not commit either the resulting resource pack or the local HTML. The helper is an offline format converter, not a license grant. See [local resource format](RESOURCE_PACK.md).
+
+## Maintaining a box
+
+1. Open a full backup and restore the most recent inventory. Back up before switching versions or browser origins.
+2. Add screenshots of new copies or use **Update from screenshots** for a review against existing local IDs.
+3. In **Power-up**, select a target and confirm which copies and upgrades really apply in the game.
+4. After completing a power-up or sale in OPTC, record the exact copies in Grand Large. The journal tracks local changes; it cannot reverse an action in the real game.
+5. Export a full JSON or ZIP backup regularly. A lightweight JSON omits some source portraits only when the required information is present, and requires a version supporting that format. Keep a separate full backup.
+
+A source-only build can restore previous Grand Large backups, including the maintenance journal. A backup may contain private screenshots and character data: **never upload it to a public repository**.
+
+## Privacy and security
+
+- No account login, tokens, analytics, tracking scripts or server-side inventory storage.
+- The app processes user-selected screenshots and stores inventory data in local browser storage.
+- The public build sets a Content Security Policy with network requests disabled. External documentation links only open if a user chooses to follow them.
+- Full backups and ODS files can include screenshots and detailed collection records. The private/, dist/, exports/ and other sensitive output paths are ignored by Git.
+
+Read [Privacy](PRIVACY.md) and [Security](SECURITY.md).
+
+## Repository layout
+
+~~~text
+index.html             App shell
+src/
+  app.js               Browser logic and offline UI translations
+  styles.css           Interface styling
+scripts/
+  build.py             Standalone HTML builder
+  prepare_local_pack.py  Offline local resource converter
+  audit_repo.py        Conservative pre-publication scan
+tests/                 Synthetic, asset-free build tests
+private/               Optional local resources (ignored)
+dist/                  Generated builds (ignored)
+~~~
+
+## Verification
+
+~~~sh
+python scripts/audit_repo.py
+python -m unittest discover -s tests
+node --check src/app.js
+python scripts/build.py
+~~~
+
+The check script flags common accidental image, inventory, secret and large-payload inclusions. It is not a substitute for reviewing changes or obtaining the necessary rights.
+
+## Publishing to Git
+
+Start a **fresh repository** from these source files, not from an existing personal HTML, backup, workspace or old Git history. Before the first commit, review the files to be staged and use your public nickname and GitHub-provided noreply commit email if you wish to keep your real email private.
+
+~~~sh
+git init -b main
+git add index.html src scripts tests .github .gitignore .gitattributes README.md LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md SECURITY.md CONTRIBUTING.md CHANGELOG.md RESOURCE_PACK.md
+python scripts/audit_repo.py --staged
+git diff --cached --stat
+git status
+~~~
+
+Review the staged content yourself before committing or pushing to a remote. If personal material has already been committed in another repository, removing it in a later commit does not erase the old history. See [GitHub email privacy](https://docs.github.com/en/account-and-profile/concepts/email-addresses) and [Removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
+
+## License and independence
+
+The Grand Large source is offered under **GNU General Public License v3.0 only**; see [LICENSE](LICENSE). It does not grant any rights to OPTC artwork, characters, game data, trademarks, third-party catalog contents, or locally supplied resources. All such rights remain with their respective holders.
+
+Grand Large is an unofficial fan-maintained tool. It is not affiliated with, endorsed by, sponsored by, or operated by Bandai Namco Entertainment, Toei Animation, Shueisha, Eiichiro Oda, or the game developer. The game and franchise names are used solely to identify the intended compatibility.
+
+See [Third-party notices](THIRD_PARTY_NOTICES.md) for attribution and licensing boundaries.

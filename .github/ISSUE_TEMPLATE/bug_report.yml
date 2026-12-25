@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a source-only application issue with synthetic information.
+body:
+  - type: markdown
+    attributes:
+      value: Do not upload personal box backups, screenshots, official game art, resource packs, or access credentials. Use invented data to reproduce the issue.
+  - type: input
+    id: version
+    attributes:
+      label: Grand Large version
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Browser and operating system
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce (synthetic data only)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

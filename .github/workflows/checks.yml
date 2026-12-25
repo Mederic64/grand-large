@@ -1,0 +1,15 @@
+name: Source checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  audit-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/audit_repo.py
+      - run: python3 -m unittest discover -s tests
+      - run: node --check src/app.js
+      - run: python3 scripts/build.py
