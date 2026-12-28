@@ -2,7 +2,7 @@
 
 An independent, local-first inventory and maintenance helper for players of **ONE PIECE TREASURE CRUISE** (OPTC).
 
-**Version:** 2026.12.28-02 · Date-based release numbering: YYYY.MM.DD-NN.
+**Version:** 2026.12.28-03 · Date-based release numbering: YYYY.MM.DD-NN.
 
 Grand Large helps maintain an inventory of individual character copies, review duplicates, plan power-ups, and record actions already performed in the game. It does not connect to a game account, control the game, automate gameplay, sell characters, or execute a power-up.
 
@@ -14,7 +14,8 @@ Grand Large helps maintain an inventory of individual character copies, review d
 - Screenshot grid cropping, visual comparison, favorite sorting, and manual level and upgrade tracking.
 - Exact-number duplicate review. With an authorized local catalog, evolution-line recommendations and alternative-form preservation are available as well.
 - Mosaic, compact and detailed power-up views, page-size selection, top and bottom pagination, and bulk review of level limit break (LLB) and Potential Abilities.
-- Screenshot reconciliation that proposes or accepts explicit matches and additions, without deleting units based on absence from a screenshot.
+- Conservative overlap proposals for contiguous rows within the same ordered screenshot batch. Repeated or visually ambiguous patterns remain selected; compare the source portraits and explicitly include/exclude cells. Previously accepted overlap cells remain available for the next comparison, and no previous import session is treated as contiguous.
+- Screenshot reconciliation proposes unique compatible matches and new, unowned evolution families for explicit review. Existing copies remain individually selectable; shared IDs alone do not prove the same physical copy. No unit is deleted based on absence from a screenshot.
 - User-controlled reservations, completed power-up and sale records, and a journal with guarded undo and slot counts.
 - Visual sales dashboard with type/ID, import-order and level sorting. Select exact copies only after selling them in OPTC; archive in one reversible journal operation.
 - Bulk identification uses the same ranked candidates as the individual review, preselects the first match, and offers verified acceptance or explicitly marked automatic proposals. Existing IDs are preserved.
@@ -45,7 +46,7 @@ Open http://127.0.0.1:8000. The app runs in the browser; this local web server o
 python scripts/build.py
 ~~~
 
-Open dist/Grand-Large-2026.12.28-02.html. This default build also contains no catalog or game imagery. The generated dist/ directory is ignored by Git.
+Open dist/Grand-Large-2026.12.28-03.html. This default build also contains no catalog or game imagery. The generated dist/ directory is ignored by Git.
 
 ### Optional private resource pack
 
@@ -55,7 +56,7 @@ If you have a resource pack that you are authorized to use, put it in the ignore
 python scripts/build.py --resources private/resources.json
 ~~~
 
-The output is dist/Grand-Large-2026.12.28-02-local.html. It is a **private build**, not a public release. The build process does not fetch files or evaluate external resource code.
+The output is dist/Grand-Large-2026.12.28-03-local.html. It is a **private build**, not a public release. The build process does not fetch files or evaluate external resource code.
 
 If you already hold an earlier standalone Grand Large HTML containing compatible resource literals, and are authorized to use that material, the local migration helper can separate only its resource tables and models without bringing inventory records into the source repository:
 
@@ -69,7 +70,7 @@ Do not commit either the resulting resource pack or the local HTML. The helper i
 ## Maintaining a box
 
 1. Open a full backup and restore the most recent inventory. Back up before switching versions or browser origins.
-2. Add screenshots of new copies or use **Update from screenshots** for a review against existing local IDs.
+2. Add screenshots of new copies or use **Update from screenshots** for a review against existing local IDs. Select successive box screenshots together, in capture order, with at least one complete common row and the same sort/filter. Check the grid and the comparison panel (a likely overlap is deselected by default, while an ambiguous overlap stays selected). Use the inclusion/exclusion controls or individual portrait chips to correct it. An identical sequence can represent different physical copies, so only confirm exclusions you have actually checked. A new import session never assumes continuity with the last historical import. At reconciliation, review proposed updates and new additions; changes only apply when you confirm. For new gacha recruits, use **+ Recruit** (blank levels default to an assumed level 1).
 3. Use **Detect rainbow frames** to analyze existing original box portraits. Save the visual evidence; inspect the additional-review sale candidates before acting. In **Power-up**, select a target and confirm which copies and upgrades really apply in the game.
 4. After completing a power-up or sale in OPTC, record the exact copies in Grand Large. The journal tracks local changes; it cannot reverse an action in the real game.
 5. Export a full JSON or ZIP backup regularly. A lightweight JSON omits some source portraits only when the required information is present, and requires a version supporting that format. Keep a separate full backup.
@@ -107,7 +108,7 @@ dist/                  Generated builds (ignored)
 python scripts/audit_repo.py
 python -m unittest discover -s tests
 node --check src/app.js
-node --test tests/maintenance.test.cjs
+node --test tests/*.test.cjs
 python scripts/build.py
 ~~~
 

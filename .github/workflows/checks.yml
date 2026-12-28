@@ -14,5 +14,5 @@ jobs:
       - run: python3 scripts/audit_repo.py
       - run: python3 -m unittest discover -s tests
       - run: node --check src/app.js
-      - run: node --test tests/maintenance.test.cjs
+      - run: node --test tests/*.test.cjs
       - run: python3 scripts/build.py

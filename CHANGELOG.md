@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.28-03
+
+- Detect contiguous row overlaps within an ordered import session, using conservative visual similarity and diversity checks; ambiguous patterns never automatically exclude copies.
+- Keep the previous accepted grid, including covered overlap, instead of comparing only newly inserted copies or an unrelated previous import.
+- Show side-by-side overlap evidence with reversible inclusion/exclusion. Warn about repeated screenshot fingerprints in both regular and differential imports.
+- Propose distinct additions for confidently identified, unique observations from unowned evolution families; keep possible evolutions and duplicate-copy matches explicit.
+- Show existing-copy portraits and an overlap count in reconciliation. No changes before final confirmation, no automatic deletions.
+
 ## 2026.12.28-02
 
 - Detect visible rainbow frames on original box crops, on import and in a local bulk scan.
