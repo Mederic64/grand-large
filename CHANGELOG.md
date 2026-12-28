@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.28-02
+
+- Detect visible rainbow frames on original box crops, on import and in a local bulk scan.
+- Keep visual evidence distinct from manually entered Potential Abilities and LLB; show inferred sale candidates only in the additional-review tier.
+- Explain automatic reserves for missing alternative evolutions and allow their explicit post-power-up recording without relaxing protection or changing form policy.
+- Retain unscanned/uncertain original box crops with unknown Potential Abilities in lightweight backups.
+
 ## 2026.12.28-01
 
 - Added mosaic power-up layout and visual sales dashboard with filters and sorting.

@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import sys
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "2026.12.28-01"
+VERSION = "2026.12.28-02"
 ALLOWED_FIELDS = {"catalogue", "evolutionGraph", "indexPortraits", "atlas", "levelModel", "favoriteModel", "revision"}
 
 

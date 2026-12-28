@@ -2,7 +2,7 @@
 
 An independent, local-first inventory and maintenance helper for players of **ONE PIECE TREASURE CRUISE** (OPTC).
 
-**Version:** 2026.12.28-01 · Date-based release numbering: YYYY.MM.DD-NN.
+**Version:** 2026.12.28-02 · Date-based release numbering: YYYY.MM.DD-NN.
 
 Grand Large helps maintain an inventory of individual character copies, review duplicates, plan power-ups, and record actions already performed in the game. It does not connect to a game account, control the game, automate gameplay, sell characters, or execute a power-up.
 
@@ -19,6 +19,8 @@ Grand Large helps maintain an inventory of individual character copies, review d
 - Visual sales dashboard with type/ID, import-order and level sorting. Select exact copies only after selling them in OPTC; archive in one reversible journal operation.
 - Bulk identification uses the same ranked candidates as the individual review, preselects the first match, and offers verified acceptance or explicitly marked automatic proposals. Existing IDs are preserved.
 - Newly imported pulls default to an assumed level 1; manually entered levels remain intact. A command also fills previously blank pull levels.
+- Local rainbow-frame gradient detection on original box crops, with a bulk scan for existing screenshots. A clearly detected frame is visual evidence that unlocked Potential Abilities are maxed, not a confirmed LLB or a guarantee of safe sale. Unknown or ambiguous frames remain unknown, and manual upgrade entries take precedence.
+- Automatic reserves for missing alternative evolutions can be explicitly recorded after an in-game power-up; favorites, locally protected copies, and manually reserved alternative forms remain excluded.
 - Supporter units can explicitly mark Potential Abilities not applicable without implying LLB completion.
 - JSON and ZIP backups, optional lightweight backups, and ODS spreadsheet export.
 - French and English interface, with Japanese and Simplified Chinese beta locales. Some advanced strings may fall back to English or French. Locally provided catalog names are displayed as supplied.
@@ -43,7 +45,7 @@ Open http://127.0.0.1:8000. The app runs in the browser; this local web server o
 python scripts/build.py
 ~~~
 
-Open dist/Grand-Large-2026.12.28-01.html. This default build also contains no catalog or game imagery. The generated dist/ directory is ignored by Git.
+Open dist/Grand-Large-2026.12.28-02.html. This default build also contains no catalog or game imagery. The generated dist/ directory is ignored by Git.
 
 ### Optional private resource pack
 
@@ -53,7 +55,7 @@ If you have a resource pack that you are authorized to use, put it in the ignore
 python scripts/build.py --resources private/resources.json
 ~~~
 
-The output is dist/Grand-Large-2026.12.28-01-local.html. It is a **private build**, not a public release. The build process does not fetch files or evaluate external resource code.
+The output is dist/Grand-Large-2026.12.28-02-local.html. It is a **private build**, not a public release. The build process does not fetch files or evaluate external resource code.
 
 If you already hold an earlier standalone Grand Large HTML containing compatible resource literals, and are authorized to use that material, the local migration helper can separate only its resource tables and models without bringing inventory records into the source repository:
 
@@ -68,7 +70,7 @@ Do not commit either the resulting resource pack or the local HTML. The helper i
 
 1. Open a full backup and restore the most recent inventory. Back up before switching versions or browser origins.
 2. Add screenshots of new copies or use **Update from screenshots** for a review against existing local IDs.
-3. In **Power-up**, select a target and confirm which copies and upgrades really apply in the game.
+3. Use **Detect rainbow frames** to analyze existing original box portraits. Save the visual evidence; inspect the additional-review sale candidates before acting. In **Power-up**, select a target and confirm which copies and upgrades really apply in the game.
 4. After completing a power-up or sale in OPTC, record the exact copies in Grand Large. The journal tracks local changes; it cannot reverse an action in the real game.
 5. Export a full JSON or ZIP backup regularly. A lightweight JSON omits some source portraits only when the required information is present, and requires a version supporting that format. Keep a separate full backup.
 
