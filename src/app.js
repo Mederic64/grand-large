@@ -22,10 +22,10 @@ function init(){
  r.onsuccess=()=>{db=r.result;let a=db.transaction('box').objectStore('box').get('data');a.onsuccess=()=>{if(a.result)state=migrateV8(a.result);$('status').textContent='Stockage local activé • Aucun envoi de captures';ready()};a.onerror=()=>{db=null;ready()}}}catch{ready()}
 }
 function change(fn){previous=structuredClone(state);fn();save();refresh()}
-$('undo').onclick=()=>{if(!previous||queue.length)return;state=previous;previous=null;save();refresh();tip('Modification annulée')};
+$('undo').onclick=()=>{if(!previous||queue.length)return;state=previous;previous=null;saleSelection.clear();save();refresh();tip('Modification annulée')};
 const find=id=>state.items.find(i=>i.id===id), label=i=>i.name||('Portrait '+i.id), code=i=>'P'+String(i.id).padStart(4,'0');
 function title(i){return [code(i),i.num?'N° '+i.num:'',i.level?'Lv. '+i.level:''].filter(Boolean).join(' · ')}
-function tile(i){return '<button class="unit" data-edit="'+i.id+'" title="'+E(label(i))+'">'+itemPortrait(i)+'<strong data-no-i18n>'+(i.star?'★ ':'')+E(label(i))+'</strong><small>'+E(title(i))+'</small>'+(levelLabel(i)?'<small>'+E(levelLabel(i))+'</small>':'')+(i.auto?'<small>Identification auto</small>':!i.num?'<small>À identifier</small>':'')+(i.lock||i.max?'<small>'+(i.lock?'Réservé localement ':'')+(i.max?'Améliorations terminées':'')+'</small>':'')+'<small>' +E(favoriteText(i))+'</small>'+(i.sourceOmitted?'<small>Capture non stockée</small>':'')+'<small>'+E(llbText(i))+'</small>'+(i.potentialStatus&&i.potentialStatus!=='unknown'?'<small>'+E(potentialText(i))+'</small>':'')+'</button>'}
+function tile(i){return '<button class="unit" data-edit="'+i.id+'" title="'+E(label(i))+'">'+itemPortrait(i)+'<strong data-no-i18n>'+(i.star?'★ ':'')+E(label(i))+'</strong><small>'+E(title(i))+'</small>'+(levelLabel(i)?'<small>'+E(levelLabel(i))+'</small>':'')+(i.auto?'<small>'+(i.identityStatus==='first-choice'?'Identification auto à contrôler':'Identification auto')+'</small>':!i.num?'<small>À identifier</small>':'')+(i.lock||i.max?'<small>'+(i.lock?'Réservé localement ':'')+(i.max?'Améliorations terminées':'')+'</small>':'')+'<small>' +E(favoriteText(i))+'</small>'+(i.sourceOmitted?'<small>Capture non stockée</small>':'')+'<small>'+E(llbText(i))+'</small>'+(i.potentialStatus&&i.potentialStatus!=='unknown'?'<small>'+E(potentialText(i))+'</small>':'')+'</button>'}
 // Grand Large V5 — lecture locale spécialisée, sans requête réseau.
 // Les modèles sont des masques des glyphes du jeu, issus des captures de référence.
 const LEVEL_MODEL=LOCAL_RESOURCES.levelModel||{prefix:[],banks:{large:[],small:[],max:[]}};
@@ -95,7 +95,7 @@ function levelMetadata(h){
  if(!h?.level||h.prefix<.55||h.score<.50)return {level:'',levelStatus:'unreadable',levelCandidate:'',levelConfidence:null};
  return {level:h.good?h.level:'',levelStatus:h.good?'auto':'review',levelCandidate:h.good?'':h.level,levelConfidence:Math.round(h.score*1000)/1000,...(h.good&&h.level==='MAX'&&['red','yellow'].includes(h.color)?{levelColor:h.color,levelColorFor:'MAX',levelColorSource:'capture'}:{})};
 }
-function levelLabel(i){return i.levelStatus==='verified'?'Niveau contrôlé':i.levelStatus==='manual'?'Niveau saisi':i.levelStatus==='auto'?'Niveau auto':i.levelStatus==='review'?'Niveau à vérifier':i.levelStatus==='unreadable'?'Niveau illisible':''}
+function levelLabel(i){return i.levelStatus==='assumed'?'Niveau présumé (tirage)':i.levelStatus==='verified'?'Niveau contrôlé':i.levelStatus==='manual'?'Niveau saisi':i.levelStatus==='auto'?'Niveau auto':i.levelStatus==='review'?'Niveau à vérifier':i.levelStatus==='unreadable'?'Niveau illisible':''}
 async function scanExistingLevels(){
  if(queue.length)return;
  let todo=state.items.filter(i=>i.pic&&i.kind==='Box'&&!i.level&&i.levelStatus!=='manual');
@@ -287,7 +287,7 @@ const formPolicyText={auto:'Règle générale (à arbitrer si branche ordinaire)
 function migrateV8(s){s.formPolicy={...DEFAULT_FORM_POLICY,...s.formPolicy};return s}
 function ruleFor(num,policies=state.formPolicy||{}){return policies[num]??DEFAULT_FORM_POLICY[num]??'auto'}
 function formPolicyControls(r){
- const nums=new Set([...r.reserved.map(x=>x.i.num),...r.missingAlt,...(r.policyForms||[]),...r.all.filter(i=>i.num!==r.target?.num&&ruleFor(i.num)!=='auto').map(i=>i.num)]);
+ const nums=new Set([...r.reserved.map(x=>x.i.num),...r.missingAlt,...(r.policyForms||[]),...r.all.filter(i=>i.num!==r.target?.num&&catalogue[i.num]).map(i=>i.num)]);
  if(!nums.size)return '';
  return '<details class="form-rules" open><summary>Conservation des formes : tes règles</summary><p>Une règle concerne le numéro OPTC, pas une copie en particulier. Un favori ou une réservation locale reste prioritaire.</p>'+
  [...nums].map(n=>'<label class="form-rule"><span><b>#'+E(n)+'</b> · '+E(catalogue[n]?.[0]||'Forme')+' · '+E(catalogue[n]?.[2]||'?')+'★ · '+r.all.filter(i=>i.num===n).length+' en box</span><select data-form-policy="'+E(n)+'" aria-label="Règle de conservation du numéro '+E(n)+'">'+choices(formPolicyText,ruleFor(n))+'</select></label>').join('')+'</details>'
@@ -313,7 +313,7 @@ function buildRecommendations(items,cat,graph,policies=state.formPolicy||{}){
    const alternatives=new Set(sixes.some(n=>cat[n][2]==='6+')&&sixes.length>1?sixes:[]);
    // Les branches terminales ordinaires de faible rareté restent à arbitrer ; seules les variantes significatives sont réservées d’office.
    if(terminals.length>1)for(let n of terminals)if(rarityRank(cat[n])>=5)alternatives.add(n);
-   for(let n of forms)if(ruleFor(n,policies)==='keep')alternatives.add(n);
+   for(let n of forms){if(ruleFor(n,policies)==='keep')alternatives.add(n);else if(ruleFor(n,policies)==='release')alternatives.delete(n);}
    const altOwned=[...alternatives].filter(n=>owned.has(n));
    const missingAlt=[...alternatives].filter(n=>!owned.has(n)&&ruleFor(n,policies)!=='release');
    const isDifferentAlternative=(a,b)=>a!==b&&alternatives.has(a)&&alternatives.has(b);
@@ -360,15 +360,18 @@ function buildRecommendations(items,cat,graph,policies=state.formPolicy||{}){
        }
        possible.push({i,why:i.num===target.num?'Même numéro OPTC':crossBranch?'Branche de la même lignée non réservée · compatibilité à confirmer en jeu':'Pré-évolution de la cible (chemin catalogue)',exact:i.num===target.num,crossBranch})
      }
-     // Réserver au moins une copie susceptible d’obtenir une forme alternative absente.
-     // Une seule copie réservée peut couvrir plusieurs possibilités : choix de forme à confirmer.
-     const reservedIds=new Set(),covered=new Set();
+     // Each absent alternative needs a separate possible copy. Never count one donor twice.
+     const reservedIds=new Set(),matched=new Map();
      const possibleSorted=[...possible].sort((a,b)=>rarityRank(cat[b.i.num])-rarityRank(cat[a.i.num])||(recLevel(b.i)||0)-(recLevel(a.i)||0)||a.i.id-b.i.id);
-     for(const n of targetsMissing){if(covered.has(n))continue;
-       const reserve=possibleSorted.find(x=>reaches(x.i.num,n)&&(!reservedIds.has(x.i.id)));
-       if(reserve){reservedIds.add(reserve.i.id);for(let alt of targetsMissing)if(reaches(reserve.i.num,alt))covered.add(alt);reserved.push({i:reserve.i,why:'Réserve possible pour une forme alternative absente (#'+n+')'})}
+     function reserveFor(n,seen){
+       for(const x of possibleSorted){if(seen.has(x.i.id)||!reaches(x.i.num,n))continue;seen.add(x.i.id);
+         if(!matched.has(x.i.id)||reserveFor(matched.get(x.i.id).n,seen)){matched.set(x.i.id,{x,n});return true}
+       }return false;
      }
+     for(const n of targetsMissing)reserveFor(n,new Set());
+     for(const {x,n} of matched.values()){reservedIds.add(x.i.id);reserved.push({i:x.i,why:'Réserve possible pour une forme alternative absente (#'+n+')'})}
      for(const x of possible){if(reservedIds.has(x.i.id))continue;
+       if(x.i.identityStatus==='first-choice'){uncertain.push({...x,why:x.why+' · Identification auto à contrôler'});continue}
        if(!favoriteChecked(x.i)){uncertain.push({...x,why:x.why+' · favori non vérifié'});continue}
        // Niveau élevé ou caché : investissement potentiel, à vérifier séparément.
        if(recLevel(x.i)!==1){uncertain.push({...x,why:x.why+' · niveau différent de 1 ou illisible'});continue}
@@ -385,8 +388,8 @@ function buildRecommendations(items,cat,graph,policies=state.formPolicy||{}){
  return {rows,unidentified};
 }
 // Grand Large — version datée, entretien contrôlé et sauvegarde sans perte de métadonnées.
-const APP_VERSION='2026.12.25-01';
-let recCompact=true,recSize=20,recVisible=[];try{recCompact=localStorage.getItem('grandLargeCompact')!=='off';let n=+localStorage.getItem('grandLargeRecSize');if([10,20,40].includes(n))recSize=n}catch{}
+const APP_VERSION='2026.12.28-01';
+let recLayout='mosaic',recSize=20,recVisible=[];try{let view=localStorage.getItem('grandLargeRecLayout');if(['mosaic','compact','detailed'].includes(view))recLayout=view;let n=+localStorage.getItem('grandLargeRecSize');if([10,20,40].includes(n))recSize=n}catch{}
 function pager(p,last){return last?'<div class="row page paging"><button data-page="-1" '+(!p?'disabled':'')+'>← Précédent</button><span>'+ (p+1)+' / '+(last+1)+'</span><button data-page="1" '+(p===last?'disabled':'')+'>Suivant →</button></div>':''}
 function miniTile(i){return '<button class="mini-unit" data-edit="'+i.id+'" title="'+E(label(i))+'">'+itemPortrait(i)+'<span><b data-no-i18n>'+E(code(i))+' · #'+E(i.num||'?')+'</b><small>'+E(i.level?'Lv. '+i.level:'Lv. ?')+(i.star?' · ★':'')+'</small></span></button>'}
 function compactSection(title,entries,always=false){
@@ -491,7 +494,7 @@ function applyObservation(existing,obs,batch){
  existing.pic=obs.pic;existing.sig=obs.sig;delete existing.sourceOmitted;
  existing.lastObserved={file:batch.file,date:batch.date,pos:obs.pos,hash:batch.hash};
  if(obs.level&&['auto','verified','manual'].includes(obs.levelStatus)){
-   if(existing.level!==obs.level){existing.level=obs.level;existing.levelStatus=obs.levelStatus;existing.levelConfidence=obs.levelConfidence??null;existing.levelCandidate='';delete existing.levelColor;delete existing.levelColorFor;delete existing.levelColorSource}
+   if(existing.level!==obs.level||existing.levelStatus==='assumed'){existing.level=obs.level;existing.levelStatus=obs.levelStatus;existing.levelConfidence=obs.levelConfidence??null;existing.levelCandidate='';delete existing.levelColor;delete existing.levelColorFor;delete existing.levelColorSource}
    if(obs.levelColorFor==='MAX'&&obs.level==='MAX'&&['red','yellow'].includes(obs.levelColor)){existing.levelColor=obs.levelColor;existing.levelColorFor='MAX';existing.levelColorSource='capture'}
  }
  if(favoriteChecked(obs)){existing.star=obs.star;existing.favoriteStatus=obs.favoriteStatus;existing.favoriteConfidence=obs.favoriteConfidence??null}
@@ -527,7 +530,7 @@ function sourcePicture(i,cls='dbpic'){
  return '<div class="source-fallback">'+(i.num&&catalogue[i.num]?portrait(i.num):'<small>Image absente</small>')+'<small>Capture non stockée</small></div>'
 }
 function canOmitSource(i,allIdentities){
- return i.pic&&catalogue[i.num]&&atlas.pics[i.num.padStart(4,'0')]&&(i.auto===false||allIdentities)&&favoriteChecked(i)&&!!i.level&&!['review','unreadable'].includes(i.levelStatus)&&!(i.level.toUpperCase()==='MAX'&&i.levelColorFor!=='MAX'&&!llbCompleted(i))
+ return i.pic&&catalogue[i.num]&&atlas.pics[i.num.padStart(4,'0')]&&(i.auto===false||allIdentities)&&favoriteChecked(i)&&!!i.level&&!['review','unreadable','assumed'].includes(i.levelStatus)&&!(i.level.toUpperCase()==='MAX'&&i.levelColorFor!=='MAX'&&!llbCompleted(i))
 }
 function makeLightBackup(s,allIdentities=false){
  let copy=structuredClone(s),n=0;
@@ -542,21 +545,126 @@ function lightBackupDialog(){
  modal.showModal();update()
 }
 
+// Cleaning dashboard: all candidates remain advisory until the user confirms an in-game action.
+const mosaicPortrait=(i,mark='')=>'<button class="portrait-chip '+E(mark)+'" data-edit="'+i.id+'" title="'+E(label(i)+' · '+code(i)+' · #'+i.num)+'">'+itemPortrait(i)+'<b data-no-i18n>#'+E(i.num||'?')+'</b><small data-no-i18n>'+E(code(i))+' · '+E(i.level?'Lv.'+i.level:'Lv.?')+'</small></button>';
+function mosaicCard(r){
+ const lead=r.target||r.favs[0]||r.all[0],tag=({potential:'Renforcement à vérifier',choose:'Cible à choisir',new:'À identifier comme favori',done:'Cible terminée',sale:'Surplus : vente à envisager',forms:'Formes à préserver',protected:'Copies protégées'})[r.category];
+ const options=r.all.filter(i=>i.star||i===r.target||!r.favs.length),more=r.reserved.length+r.protectedCopies.length+r.uncertain.length;
+ const block=(title,entries,kind)=>entries.length?'<div class="mosaic-section"><small>'+title+' <span data-no-i18n>('+entries.length+')</span></small><div class="portrait-grid">'+entries.map(x=>mosaicPortrait(x.i,kind)).join('')+'</div></div>':'';
+ let controls=formPolicyControls(r);if(controls)controls=controls.replace('<details class="form-rules" open>','<details class="form-rules">');
+ return '<article class="mosaic-family '+(r.category==='sale'?'mosaic-sale':'')+'"><div class="mosaic-heading"><b data-no-i18n>'+E(label(lead))+'</b><span class="tag '+(r.category==='potential'?'':'amber')+'">'+E(tag)+'</span></div>'+
+ (r.target?'<div class="mosaic-target">'+mosaicPortrait(r.target,'target-chip')+'<div><b>'+E(llbText(r.target))+'</b><small>'+E(potentialText(r.target))+'</small><small>'+E(r.reason)+'</small>'+(r.target.potentialStatus==='na'?'': '<button class="subtle" data-pa-na="'+r.target.id+'">Supporter : aptitudes N/A</button>')+'</div></div>':'<small>'+E(r.reason)+'</small>')+
+ block(r.category==='sale'?'Surplus à examiner':'Copies à examiner',r.donors,'donor-chip')+
+ block('Contrôle supplémentaire',r.uncertain,'review-chip')+
+ (r.target&&(r.donors.length||r.uncertain.length)?'<div class="mosaic-buttons"><button class="primary" data-maint="power" data-id="'+r.target.id+'">Renforcement effectué</button><button data-maint="sell" data-id="'+r.target.id+'">Vente effectuée</button></div>':'')+
+ '<details class="mosaic-details" '+(!r.target?'open':'')+'><summary>Formes, protections et cible <span data-no-i18n>('+more+')</span></summary>'+
+ block('Réserves et autres formes à arbitrer',r.reserved,'reserved-chip')+block('Copies protégées ou favorites',r.protectedCopies,'reserved-chip')+controls+
+ '<div class="mini-grid">'+options.map(i=>'<div class="mini-entry">'+miniTile(i)+'<button data-target="'+i.id+'" class="'+(i.powerTarget?'primary':'')+'">'+(i.powerTarget?'Cible choisie ✓':'Choisir cette cible')+'</button></div>').join('')+'</div>'+
+ (!r.target&&r.favs.length?block('Autres exemplaires',r.other.map(i=>({i})), 'review-chip'):'')+
+ '</details></article>'
+}
+let saleScope='all',saleOrder='type',saleSelection=new Set();
+const saleType=i=>String(catalogue[i.num]?.[1]||'Multiple');
+function saleCandidates(){
+ const rows=buildRecommendations(state.items,catalogue,evolutionGraph).rows.filter(r=>r.category==='sale'&&r.target);
+ return rows.flatMap(r=>[...r.donors.map(x=>({x,verified:true})),...r.uncertain.map(x=>({x,verified:false}))].map(({x,verified})=>({i:x.i,target:r.target,why:x.why,sale:r.sale,ready:verified&&!x.crossBranch&&r.target.identityStatus!=='first-choice'&&(favoriteChecked(r.target)||r.target.powerTarget===true)&&llbCompleted(r.target)&&potentialCompleted(r.target)&&x.i.levelStatus!=='assumed'})));
+}
+function saleCount(){
+ const n=saleSelection.size;let el=$('saleSelected');if(el)el.textContent=String(n);
+ if($('saleRecord'))$('saleRecord').disabled=!n;
+}
+function salesPage(){
+ const all=saleCandidates(),eligible=new Set(all.map(x=>x.i.id));
+ for(const id of saleSelection)if(!eligible.has(id))saleSelection.delete(id);
+ const q=query.trim().toLowerCase(),rank={STR:0,DEX:1,QCK:2,PSY:3,INT:4};
+ const visible=all.filter(x=>(saleScope==='all'||(saleScope==='ready'?x.ready:!x.ready))&&(!q||[x.i.name,x.i.num,code(x.i),x.target.name,saleType(x.i)].join(' ').toLowerCase().includes(q)));
+ const num=(a,b)=>a.i.num.localeCompare(b.i.num,'en',{numeric:true})||a.i.id-b.i.id;
+ visible.sort((a,b)=>saleOrder==='recent'?b.i.id-a.i.id:saleOrder==='oldest'?a.i.id-b.i.id:saleOrder==='num'?num(a,b):saleOrder==='level'?(recLevel(a.i)||999)-(recLevel(b.i)||999)||num(a,b):(rank[saleType(a.i)]??5)-(rank[saleType(b.i)]??5)||num(a,b));
+ const size=80,last=Math.max(0,Math.ceil(visible.length/size)-1);page=Math.min(page,last);const segment=visible.slice(page*size,(page+1)*size);
+ $('saleTotal').textContent=String(all.length);$('saleReady').textContent=String(all.filter(x=>x.ready).length);$('saleReview').textContent=String(all.filter(x=>!x.ready).length);
+ $('list').innerHTML=pager(page,last)+(segment.length?'<div class="sale-grid">'+segment.map(x=>'<article class="sale-card '+(x.ready?'sale-ready':'sale-review')+'">'+mosaicPortrait(x.i,x.ready?'donor-chip':'review-chip')+'<b data-no-i18n>'+E(saleType(x.i))+'</b><span class="sale-reason">'+E(x.ready?'Surplus à contrôler':!favoriteChecked(x.i)?'Favori indéterminé':x.i.levelStatus==='assumed'?'Niveau présumé (tirage)':!llbCompleted(x.target)?'LLB à vérifier':'Vérification supplémentaire')+'</span><small title="'+E(x.why+' · '+x.sale)+'" data-no-i18n>→ #'+E(x.target.num)+' · '+E(code(x.target))+'</small><label class="sale-check"><input type="checkbox" data-sale-id="'+x.i.id+'" '+(saleSelection.has(x.i.id)?'checked':'')+'> Vendue en jeu</label></article>').join('')+'</div>':'<div class="empty"><p>Aucun surplus dans ce filtre.</p></div>')+pager(page,last);
+ $('list').querySelectorAll('[data-sale-id]').forEach(el=>el.onchange=()=>{el.checked?saleSelection.add(+el.dataset.saleId):saleSelection.delete(+el.dataset.saleId);saleCount()});
+ saleCount();
+}
+function showSales(){
+ main.innerHTML='<div class="panel"><div class="eyebrow">Entretien de la box</div><h2>Ventes : mosaïque des surplus</h2><p>Les propositions concernent les lignées dont la cible a ses aptitudes et son LLB terminés ou présumés terminés. Les favoris, réserves et formes à conserver restent exclus.</p><div class="rec-summary"><div><b id="saleTotal">0</b><small>Surplus à examiner</small></div><div><b id="saleReady">0</b><small>Critères renseignés</small></div><div><b id="saleReview">0</b><small>À vérifier davantage</small></div></div><div class="note">Compare les portraits avec le jeu avant de vendre. Trie par type ou par ordre d’importation pour retrouver les tirages récents. L’ordre d’importation est une approximation de l’ordre d’obtention en jeu.</div><div class="row tools"><input id="q" placeholder="Nom, numéro OPTC, famille, P0001…" value="'+E(query)+'"><label>Filtre<select id="saleScope">'+choices({all:'Tous les surplus',ready:'Critères renseignés',review:'À vérifier davantage'},saleScope)+'</select></label><label>Tri<select id="saleOrder">'+choices({type:'Type puis numéro OPTC',num:'Numéro OPTC',recent:'Imports récents en premier',oldest:'Imports anciens en premier',level:'Niveau croissant'},saleOrder)+'</select></label></div><div class="row between sale-toolbar"><div><b id="saleSelected">0</b> <span>copies cochées</span></div><button id="saleClear">Tout décocher</button><button class="primary" id="saleRecord" disabled>Enregistrer les ventes effectuées</button></div><div id="list"></div></div>';
+ $('q').oninput=e=>{query=e.target.value;page=0;salesPage()};$('saleScope').onchange=e=>{saleScope=e.target.value;page=0;salesPage()};$('saleOrder').onchange=e=>{saleOrder=e.target.value;page=0;salesPage()};
+ $('saleClear').onclick=()=>{saleSelection.clear();salesPage()};$('saleRecord').onclick=saleConfirm;salesPage()
+}
+function saleConfirm(){
+ const live=saleCandidates(),selected=live.filter(x=>saleSelection.has(x.i.id));
+ if(!selected.length||selected.length!==saleSelection.size){tip('La sélection a changé. Vérifie les portraits.');salesPage();return}
+ modal.innerHTML='<div class="row between"><h2>Enregistrer les ventes effectuées</h2><button id="saleCancel">Annuler</button></div><p>Tu vas uniquement archiver les exemplaires ci-dessous dans Grand Large. Aucune action n’est effectuée dans OPTC.</p><div class="sale-confirm-grid">'+selected.map(x=>'<div>'+itemPortrait(x.i)+'<small data-no-i18n>'+E(code(x.i))+' · #'+E(x.i.num)+'</small><small>'+E(x.why)+'</small></div>').join('')+'</div><label class="row foot"><input type="checkbox" id="saleConfirmCheck"> J’ai déjà vendu toutes ces copies dans OPTC et vérifié les formes alternatives.</label><div class="row between"><b data-no-i18n>'+selected.length+'</b><button id="saleApply" class="primary" disabled>Enregistrer dans ma box</button></div>';
+ $('saleCancel').onclick=()=>modal.close();$('saleConfirmCheck').onchange=e=>$('saleApply').disabled=!e.target.checked;
+ $('saleApply').onclick=()=>{
+  const now=new Map(saleCandidates().map(x=>[x.i.id,x])),copies=selected.map(x=>now.get(x.i.id)?.i);
+  if(!$('saleConfirmCheck').checked||copies.some(i=>!i||i.star||i.lock||i.max||i.powerTarget)){alert('Les copies ont changé. Vérifie la sélection.');modal.close();salesPage();return}
+  if(!confirm('Enregistrer la vente de '+copies.length+' copie(s) ('+copies.map(code).join(', ')+') dans l’inventaire local ?'))return;
+  saleSelection.clear();change(()=>recordMaintenance('sell',copies));modal.close();tip(copies.length+' copie(s) archivée(s), inventaire recalculé')
+ };modal.showModal();modal.scrollTop=0;
+}
+function defaultPullLevel(i){if(i.kind==='Tirage'&&!i.level){i.level='1';i.levelStatus='assumed';i.levelConfidence=null;i.levelCandidate='';}}
+function fillOldPullLevels(){
+ const missing=state.items.filter(i=>i.kind==='Tirage'&&!i.level);if(!missing.length)return tip('Aucun tirage sans niveau.');
+ if(!confirm('Définir Lv.1 présumé pour tous les tirages sans niveau ? Les niveaux déjà saisis restent inchangés.'))return;
+ change(()=>missing.forEach(defaultPullLevel));tip(missing.length+' fiche(s) actualisée(s)')
+}
+// Use exactly the same ordered shortlist as the individual portrait dialog.
+async function identifyBulk(){
+ if(queue.length||!indexPortraits.length)return;
+ const work=state.items.filter(i=>i.pic&&!i.num&&!i.family&&!i.name);
+ if(!work.length){tip('Toutes les fiches sont déjà renseignées.');return}
+ let candidates=[],stop=false,rev=revision;
+ modal.innerHTML='<h2>Identification groupée</h2><p>Calcul des premiers choix…</p><progress id="bulkProgress" max="'+work.length+'" value="0" style="width:100%"></progress><p id="bulkCount"></p><button id="bulkStop">Arrêter</button>';
+ modal.classList.add('wide');modal.showModal();$('bulkStop').onclick=()=>stop=true;modal.oncancel=e=>{e.preventDefault();stop=true};
+ for(let j=0;j<work.length&&!stop&&rev===revision;j++){
+  const i=work[j],ranked=shortlist(i);
+  if(ranked.length)candidates.push({i,ranked,k:ranked[0].k,checked:true});
+  $('bulkProgress').value=j+1;$('bulkCount').textContent=(j+1)+' / '+work.length;await new Promise(r=>setTimeout(r,0));
+ }
+ modal.oncancel=null;
+ if(stop||rev!==revision){modal.close();tip('Analyse arrêtée, aucune modification.');return}
+ let p=0;const size=60;
+ modal.innerHTML='<div class="row between"><h2>Identification groupée</h2><button id="bulkCancel">Annuler</button></div><p>Le premier choix est présélectionné. Compare les deux portraits, décoche les erreurs ou choisis une autre proposition. Aucun numéro existant n’est modifié.</p><div class="row between"><button id="bulkAll">Tout cocher</button><button id="bulkNone">Tout décocher</button><b id="bulkSelected" data-no-i18n></b></div><div id="bulkRows"></div><label class="row foot"><input id="bulkReviewed" type="checkbox"> J’ai vérifié les correspondances cochées.</label><div class="row"><button id="bulkExpress" disabled>Appliquer les choix (auto)</button><button class="primary" id="bulkApply" disabled>Valider les identifications cochées</button></div>';
+ function sync(){const n=candidates.filter(x=>x.checked).length;$('bulkSelected').textContent=n+' / '+candidates.length;$('bulkApply').disabled=!n||!$('bulkReviewed').checked;$('bulkExpress').disabled=!n}
+ function paint(){
+  const last=Math.max(0,Math.ceil(candidates.length/size)-1);p=Math.min(p,last);
+  const pages=last?'<div class="row page"><button data-bulk-page="-1" '+(!p?'disabled':'')+'>← Précédent</button><b data-no-i18n>'+(p+1)+' / '+(last+1)+'</b><button data-bulk-page="1" '+(p===last?'disabled':'')+'>Suivant →</button></div>':'';
+  $('bulkRows').innerHTML=pages+'<div class="bulk-grid">'+candidates.slice(p*size,(p+1)*size).map((x,z)=>{
+    const j=z+p*size,hit=x.ranked.find(y=>y.k===x.k);
+    return '<article class="bulk-card"><label><input type="checkbox" data-bulk-check="'+j+'" '+(x.checked?'checked':'')+'> <b data-no-i18n>'+E(code(x.i))+'</b></label><div class="bulk-pair"><div>'+sourcePicture(x.i)+'<small>Capture</small></div><div id="bulkPic'+j+'">'+portrait(hit.k,hit.file)+'<small>Catalogue</small></div></div><select data-bulk-pick="'+j+'" aria-label="Choisir le numéro OPTC">'+x.ranked.map(h=>'<option value="'+E(h.k)+'" '+(h.k===x.k?'selected':'')+'>'+E(unitTitle(h.k))+'</option>').join('')+'</select><small data-no-i18n id="bulkNum'+j+'">#'+E(x.k)+' · '+E(catalogue[x.k]?.[0]||'')+'</small></article>'
+  }).join('')+'</div>'+pages;
+  $('bulkRows').querySelectorAll('[data-bulk-page]').forEach(b=>b.onclick=()=>{p+=+b.dataset.bulkPage;paint();$('bulkRows').scrollIntoView({block:'start'})});
+  $('bulkRows').querySelectorAll('[data-bulk-check]').forEach(b=>b.onchange=()=>{candidates[+b.dataset.bulkCheck].checked=b.checked;$('bulkReviewed').checked=false;sync()});
+  $('bulkRows').querySelectorAll('[data-bulk-pick]').forEach(b=>b.onchange=()=>{const j=+b.dataset.bulkPick,x=candidates[j];x.k=b.value;let hit=x.ranked.find(h=>h.k===x.k);$('bulkPic'+j).innerHTML=portrait(hit.k,hit.file)+'<small>Catalogue</small>';$('bulkNum'+j).textContent='#'+x.k+' · '+(catalogue[x.k]?.[0]||'');$('bulkReviewed').checked=false;sync()});sync()
+ }
+ $('bulkCancel').onclick=()=>modal.close();$('bulkReviewed').onchange=sync;
+ $('bulkAll').onclick=()=>{candidates.forEach(x=>x.checked=true);$('bulkReviewed').checked=false;paint()};$('bulkNone').onclick=()=>{candidates.forEach(x=>x.checked=false);$('bulkReviewed').checked=false;paint()};
+ function applyBulk(verified){
+  if(revision!==rev||(verified&&!$('bulkReviewed').checked))return;
+  let take=candidates.filter(x=>x.checked&&find(x.i.id)===x.i&&!x.i.num&&!x.i.name&&!x.i.family&&catalogue[x.k]);
+  if(!take.length)return;
+  if(!verified&&!confirm('Attribuer automatiquement les choix cochés ? Ils resteront à contrôler avant une fusion ou une vente.'))return;
+  change(()=>take.forEach(x=>{assign(x.i,x.k);x.i.auto=!verified;if(verified)delete x.i.identityStatus;else x.i.identityStatus='first-choice'}));modal.close();tip(take.length+' fiche(s) actualisée(s)')
+ }
+ $('bulkApply').onclick=()=>applyBulk(true);$('bulkExpress').onclick=()=>applyBulk(false);paint();modal.scrollTop=0;
+}
+
 function recTile(x){return '<div class="rec-copy">'+tile(x.i)+'<small>'+E(x.why)+'</small></div>'}
 function recTargetButton(i){return '<div class="rec-copy">'+tile(i)+'<small>'+E(favoriteText(i))+' · '+E(llbText(i))+' · '+E(potentialText(i))+'</small><button data-target="'+i.id+'" class="'+(i.powerTarget?'primary':'')+'">'+(i.powerTarget?'Cible choisie ✓':'Choisir cette cible')+'</button></div>'}
 function showRecommendations(){
- main.innerHTML='<div class="panel"><div class="eyebrow">Entretien de la box · 2026.12.25-01</div><h2>Renforcer tes favoris avec les copies de leur lignée</h2><p>Choisis un favori comme cible et vérifie les copies compatibles dans OPTC.</p><div id="rec-summary" class="rec-summary"></div><details class="compact-guide"><summary>Règles de prudence</summary><div class="note"><b>Priorité à la conservation.</b> Une étoile peut clignoter. Seul un favori ou non-favori confirmé par le tri ou par toi est considéré fiable. Le niveau donne seulement un indice LLB. Le LLB contrôlé et les aptitudes potentielles se renseignent séparément. Si ces deux axes sont terminés, la vente des surplus peut être envisagée, après contrôle du soutien, du spécial et des formes alternatives. Même Lv.1 ne garantit pas une copie sans investissement. Vérifie la compatibilité dans Renforcement et conserve les variantes distinctes.</div></details><div class="row rec-tools"><button id="recView">'+(recCompact?'Vue détaillée':'Vue compacte')+'</button><label>Par page <select id="recSize">'+[10,20,40].map(n=>'<option value="'+n+'" '+(n===recSize?'selected':'')+'>'+n+'</option>').join('')+'</select></label><button class="primary" id="groupReview">Contrôle groupé</button></div><div class="row tools"><input id="q" placeholder="Nom, numéro OPTC, famille, P0001…" aria-label="Rechercher" value="'+E(query)+'"><select id="filter" aria-label="Filtrer">'+Object.entries({all:'Favoris avec copies non favorites',potential:'Pistes de renforcement',exact:'Doublons exacts à vérifier',evo:'Pré-évolutions à vérifier',branch:'Branches non réservées à vérifier',check:'Contrôle supplémentaire',choose:'Cible à choisir',forms:'Formes à préserver',new:'Sans favori identifié',sale:'Surplus : vente à envisager',statusReview:'Favoris avec LLB ou aptitudes à renseigner',needsPower:'Améliorations contrôlées à poursuivre',done:'Améliorations déclarées terminées',every:'Toutes les lignées à examiner'}).map(([v,t])=>'<option value="'+v+'" '+(filter===v?'selected':'')+'>'+t+'</option>').join('')+'</select><small id="hits"></small></div><div id="list"></div></div>';
- $('q').oninput=e=>{query=e.target.value;page=0;recommendationList()};$('filter').onchange=e=>{filter=e.target.value;page=0;recommendationList()};$('recView').onclick=()=>{recCompact=!recCompact;try{localStorage.setItem('grandLargeCompact',recCompact?'on':'off')}catch{};page=0;showRecommendations()};$('recSize').onchange=e=>{recSize=+e.target.value;try{localStorage.setItem('grandLargeRecSize',String(recSize))}catch{};page=0;recommendationList()};$('groupReview').onclick=groupReview;recommendationList()
+ main.innerHTML='<div class="panel"><div class="eyebrow">Entretien de la box · 2026.12.28-01</div><h2>Renforcer tes favoris avec les copies de leur lignée</h2><p>Choisis un favori comme cible et vérifie les copies compatibles dans OPTC.</p><div id="rec-summary" class="rec-summary"></div><details class="compact-guide"><summary>Règles de prudence</summary><div class="note"><b>Priorité à la conservation.</b> Une étoile peut clignoter. Seul un favori ou non-favori confirmé par le tri ou par toi est considéré fiable. Le niveau donne seulement un indice LLB. Le LLB contrôlé et les aptitudes potentielles se renseignent séparément. Si ces deux axes sont terminés, la vente des surplus peut être envisagée, après contrôle du soutien, du spécial et des formes alternatives. Même Lv.1 ne garantit pas une copie sans investissement. Vérifie la compatibilité dans Renforcement et conserve les variantes distinctes.</div></details><div class="row rec-tools"><label>Affichage <select id="recView">'+choices({mosaic:'Mosaïque',compact:'Compacte',detailed:'Détaillée'},recLayout)+'</select></label><button data-go="7">Voir les ventes</button><label>Par page <select id="recSize">'+[10,20,40].map(n=>'<option value="'+n+'" '+(n===recSize?'selected':'')+'>'+n+'</option>').join('')+'</select></label><button class="primary" id="groupReview">Contrôle groupé</button></div><div class="row tools"><input id="q" placeholder="Nom, numéro OPTC, famille, P0001…" aria-label="Rechercher" value="'+E(query)+'"><select id="filter" aria-label="Filtrer">'+Object.entries({all:'Favoris avec copies non favorites',potential:'Pistes de renforcement',exact:'Doublons exacts à vérifier',evo:'Pré-évolutions à vérifier',branch:'Branches non réservées à vérifier',check:'Contrôle supplémentaire',choose:'Cible à choisir',forms:'Formes à préserver',new:'Sans favori identifié',sale:'Surplus : vente à envisager',statusReview:'Favoris avec LLB ou aptitudes à renseigner',needsPower:'Améliorations contrôlées à poursuivre',done:'Améliorations déclarées terminées',every:'Toutes les lignées à examiner'}).map(([v,t])=>'<option value="'+v+'" '+(filter===v?'selected':'')+'>'+t+'</option>').join('')+'</select><small id="hits"></small></div><div id="list"></div></div>';
+ $('q').oninput=e=>{query=e.target.value;page=0;recommendationList()};$('filter').onchange=e=>{filter=e.target.value;page=0;recommendationList()};$('recView').onchange=e=>{recLayout=e.target.value;try{localStorage.setItem('grandLargeRecLayout',recLayout)}catch{};page=0;recommendationList()};$('recSize').onchange=e=>{recSize=+e.target.value;try{localStorage.setItem('grandLargeRecSize',String(recSize))}catch{};page=0;recommendationList()};$('groupReview').onclick=groupReview;recommendationList()
 }
 function recommendationList(){
  const {rows,unidentified}=buildRecommendations(state.items,catalogue,evolutionGraph);
  const mixed=rows.filter(r=>r.mixed),candidate=rows.filter(r=>r.category==='potential'),newRows=rows.filter(r=>r.category==='new'),sales=rows.filter(r=>r.category==='sale');
  $('rec-summary').innerHTML='<div><b>'+mixed.length+'</b><small>Lignées avec favori et autres copies</small></div><div><b>'+candidate.length+'</b><small>Lignées à examiner pour renforcer</small></div><div><b>'+sales.length+'</b><small>Lignées avec surplus à envisager</small></div><div><b>'+newRows.length+'</b><small>Lignées sans favori</small></div><div><b>'+state.items.filter(i=>!favoriteChecked(i)).length+'</b><small>Statuts favoris non vérifiés</small></div>';
- $('rec-copy-totals')?.remove();$('rec-summary').insertAdjacentHTML('afterend','<small id="rec-copy-totals">'+candidate.reduce((n,r)=>n+r.donors.length,0)+' copies Lv.1 à examiner pour renforcer · '+sales.reduce((n,r)=>n+r.donors.length,0)+' surplus Lv.1 à examiner pour vendre. Ce ne sont pas des places garanties.</small>');
+ $('rec-copy-totals')?.remove();$('rec-summary').insertAdjacentHTML('afterend','<small id="rec-copy-totals">'+candidate.reduce((n,r)=>n+r.donors.length+r.uncertain.length,0)+' copies à examiner pour renforcer · '+sales.reduce((n,r)=>n+r.donors.length+r.uncertain.length,0)+' surplus à examiner pour vendre. Ce ne sont pas des places garanties.</small>');
  let q=query.trim().toLowerCase();
  let visible=rows.filter(r=>(!q||r.all.some(i=>[i.name,code(i),i.num,i.family,i.note].join(' ').toLowerCase().includes(q)))&&({all:r.mixed||r.target?.powerTarget,potential:r.category==='potential',exact:r.category==='potential'&&r.donors.some(x=>x.exact),evo:r.category==='potential'&&r.donors.some(x=>!x.exact&&!x.crossBranch),branch:r.category==='potential'&&r.donors.some(x=>x.crossBranch),check:r.uncertain.length>0,choose:r.choose,forms:r.altOwned.length>1||r.reserved.length>0,new:r.category==='new',done:r.category==='done',sale:r.category==='sale',statusReview:r.mixed&&!!r.target&&((!r.target.llbStatus||r.target.llbStatus==='unknown')||(!r.target.potentialStatus||r.target.potentialStatus==='unknown')),needsPower:r.mixed&&needsPower(r.target),every:true})[filter]);
  recVisible=visible;let size=recSize,last=Math.max(0,Math.ceil(visible.length/size)-1);page=Math.min(page,last);$('hits').textContent=visible.length+' lignée(s)';
- $('list').innerHTML=visible.slice(page*size,(page+1)*size).map(r=>{if(recCompact)return compactCard(r);
+ $('list').innerHTML=visible.slice(page*size,(page+1)*size).map(r=>{if(recLayout==='mosaic')return mosaicCard(r);if(recLayout==='compact')return compactCard(r);
    let lead=r.target||r.favs[0]||r.all[0],cat=catalogue[lead.num],title=E(label(lead));
    let detail=r.target?'<div class="rec-target">'+tile(r.target)+'<div><b>Cible proposée · '+E(code(r.target))+'</b><p>'+E(r.reason)+' · '+E(favoriteText(r.target))+' · '+E(llbText(r.target))+'<br>'+E(potentialText(r.target))+'</p>'+(r.category==='sale'?'<span class="tag sale-tag">'+E(r.sale)+' · vente à envisager après contrôle du soutien, du spécial et des réserves.</span>':r.target.max?'<span class="tag amber">Améliorations déclarées terminées : ne pas consommer les copies sans besoin.</span>':needsPower(r.target)?'<span class="tag">Améliorations à poursuivre (saisie)</span>':'<small>Contrôle le LLB, les aptitudes, le soutien et les autres améliorations en jeu.</small>')+'</div></div>':'<p><b>'+E(r.reason)+'</b></p>';
    const section=(name,entries)=>entries.length?'<h3 class="rec-heading">'+name+' ('+entries.length+')</h3><div class="rec-copies">'+entries.map(recTile).join('')+'</div>':'';
@@ -568,6 +676,7 @@ function recommendationList(){
    '<details '+(!r.target?'open':'')+'><summary>Choisir la cible · '+options.length+' choix</summary><div class="rec-copies">'+options.map(recTargetButton).join('')+'</div></details>'+
    (!r.target&&r.favs.length?'<details><summary>Autres exemplaires</summary><div class="rec-copies">'+r.other.map(i=>recTile({i,why:favoriteText(i)})).join('')+'</div></details>':'')+'</article>'
  }).join('')||'<div class="empty"><h3>Aucune lignée dans ce filtre</h3><p>Change le filtre ou vérifie les favoris dans la collection.</p></div>';
+ if(recLayout==='mosaic'&&visible.length)$('list').innerHTML='<div class="mosaic-grid">'+$('list').innerHTML+'</div>';
  if(unidentified.length)$('list').innerHTML+='<div class="note">'+unidentified.length+' exemplaire(s) sans numéro présent dans le catalogue : aucune recommandation de fusion.</div>';
  if(last)$('list').innerHTML=pager(page,last)+$('list').innerHTML+pager(page,last);
 }
@@ -619,16 +728,17 @@ function cluster(items){
 $('review').onclick=()=>{let x=state.items.find(i=>!i.num);if(x)edit(x.id)};
 $('levels').onclick=scanExistingLevels;$('llbColors').onclick=analyzeLLB;$('portraits').onclick=()=>{sourcePortraits=!sourcePortraits;$('portraits').textContent=sourcePortraits?'Portraits : captures':'Portraits : catalogue';render()};modal.addEventListener('close',()=>{modal.onchange=null;modal.classList.remove('wide')});$('lightBackup').onclick=lightBackupDialog;
 function refresh(){
+ if($('pullLevels'))$('pullLevels').disabled=!!queue.length||!state.items.some(i=>i.kind==='Tirage'&&!i.level);
  let missing=state.items.filter(i=>!i.num).length;$('review').textContent='Revoir les inconnus ('+missing+')';$('review').disabled=!missing||!!queue.length;
  if(!queue.length)groups=cluster(state.items);$('total').textContent=fmt(state.items.length);$('favcount').textContent=fmt(state.items.filter(i=>i.star&&favoriteChecked(i)).length);$('matches').textContent=queue.length?'…':groups.length;$('levelcount').textContent=fmt(state.items.filter(i=>!!i.level).length);$('levels').disabled=!HAS_LEVEL_MODEL||!!queue.length||!state.items.some(i=>i.pic&&i.kind==='Box'&&!i.level&&i.levelStatus!=='manual');$('llbColors').disabled=!HAS_LEVEL_MODEL||!!queue.length||!state.items.length;$('identify').disabled=!!queue.length||!indexPortraits.length;$('rescan').disabled=!!queue.length||!indexPortraits.length;$('portraits').disabled=!!queue.length;
  $('export').disabled=!state.items.length;$('undo').disabled=!previous||!!queue.length;render()
 }
-function go(n){tab=n;page=0;query='';filter='all';render()}
+function go(n){if(n!==7&&typeof saleSelection!=='undefined')saleSelection.clear();tab=n;page=0;query='';filter='all';render()}
 Array.from($('tabs').children).forEach((el,n)=>el.onclick=()=>go(n));
 function render(){
  if(queue.length)return;
  Array.from($('tabs').children).forEach((el,n)=>el.classList.toggle('sel',n===tab));
- if(tab===6){showMaintenance();return}if(tab===5){showRecommendations();return}if(tab===4){showEvo();return}if(tab===3){guide();return}
+ if(tab===7){showSales();return}if(tab===6){showMaintenance();return}if(tab===5){showRecommendations();return}if(tab===4){showEvo();return}if(tab===3){guide();return}
  if(tab===2){main.innerHTML='<div class="panel"><h2>Historique des captures</h2><p>Le retrait d’une capture enlève les exemplaires correspondants de cet inventaire local.</p>'+(state.reconcileHistory?.length?'<div class="note">Dernière actualisation par captures : '+E(new Date(state.reconcileHistory.at(-1).date).toLocaleString('fr-FR'))+' · '+state.reconcileHistory.at(-1).updated+' mises à jour · '+state.reconcileHistory.at(-1).added+' ajouts.</div>':'')+([...state.batches].reverse().map(b=>'<div class="row between foot"><div class="file"><b>'+E(b.kind)+' · '+E(b.file)+'</b><br><small>'+E(b.date)+' · '+state.items.filter(i=>i.batch===b.id).length+' exemplaires restants sur '+b.count+'</small></div><button class="red" data-del="'+b.id+'">Retirer cet import</button></div>').join('')||'Aucune capture importée.')+'</div>';return}
  if(!tab&&!state.items.length){
   main.innerHTML='<div class="hero"><div><div class="eyebrow">Premier inventaire</div><h2>Commence par une capture de ton effectif.</h2><p>Vérifie le cadrage des portraits, puis ajoute tes tirages au fil du jeu. Les captures restent sur ton appareil.</p><button data-go="3">Lire le guide</button></div><div id="drop" class="drop"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="5" y="5" width="46" height="46" rx="9"/><rect x="12" y="12" width="13" height="13" rx="3"/><rect x="31" y="12" width="13" height="13" rx="3"/><rect x="12" y="31" width="13" height="13" rx="3"/><path d="M31 38h14M38 31v14"/></svg><button class="primary">Choisir mes captures</button><p>ou dépose-les ici · PNG, JPG, WebP</p></div></div><div class="steps"><div><h3><b>01</b> Cadre la grille</h3><p>Utilise les rangées entières du menu Choix du perso.</p></div><div><h3><b>02</b> Compare les copies</h3><p>Les numéros proposés relient les évolutions du catalogue. Vérifie les résultats dans le jeu.</p></div><div><h3><b>03</b> Garde une trace</h3><p>Exporte tes listes pour LibreOffice et conserve une sauvegarde JSON.</p></div></div>';
@@ -639,7 +749,7 @@ function render(){
  $('q').oninput=e=>{query=e.target.value;page=0;list()};$('filter').onchange=e=>{filter=e.target.value;page=0;list()};list()
 }
 function list(){
- if(tab===5){recommendationList();return}
+ if(tab===7){salesPage();return}if(tab===5){recommendationList();return}
  let ids=new Set(groups.flatMap(g=>g.all.map(i=>i.id))),q=query.trim().toLowerCase();
  let match=i=>[label(i),code(i),i.num,i.family,i.note].join(' ').toLowerCase().includes(q);
  let rows=tab?groups.filter(g=>g.all.some(match)&&({all:true,fav:g.target.star&&g.free.length,visual:g.visual,verified:!g.visual})[filter]):state.items.filter(i=>match(i)&&({all:true,fav:i.star&&favoriteChecked(i),favReview:!favoriteChecked(i),notFav:!i.star&&favoriteChecked(i),pull:i.kind==='Tirage',missing:!i.num,dupe:ids.has(i.id),locked:i.lock,levelMissing:!i.level&&i.kind==='Box',levelAuto:i.levelStatus==='auto',levelVerified:i.levelStatus==='verified'||i.levelStatus==='manual'})[filter]);
@@ -652,7 +762,7 @@ function edit(id){
  let i=find(id);if(!i)return;
  let fam=[...new Set(state.items.map(x=>x.family).filter(Boolean))];
  modal.innerHTML='<div class="row between"><div class="row"><img class="smallpic" src="'+i.pic+'" alt=""><div><h2>'+code(i)+'</h2><small>'+E(i.kind)+' · Case '+i.pos+'</small></div></div><button id="close">Fermer</button></div><p class="file">'+E(state.batches.find(b=>b.id===i.batch)?.file)+'</p>'+(i.lastObserved?'<p class="file"><b>Dernière observation :</b> <span data-no-i18n>'+E(i.lastObserved.file)+' · '+E(i.lastObserved.pos)+'</span></p>':'')+'<div class="stack">'+
- '<label>Nom ou surnom<input id="name" maxlength="90" value="'+E(i.name)+'"></label><div class="two"><label>N° OPTC de cette forme<input inputmode="numeric" id="num" maxlength="12" value="'+E(i.num)+'"></label><label>Niveau affiché<input id="level" maxlength="12" value="'+E(i.level)+'"></label></div>'+ (levelLabel(i)?'<small>'+E(levelLabel(i))+(i.levelCandidate?' · Proposition Lv. '+E(i.levelCandidate):'')+'</small>':'')+
+ '<label>Nom ou surnom<input id="name" maxlength="90" value="'+E(i.name)+'"></label><div class="two"><label>N° OPTC de cette forme<input inputmode="numeric" id="num" maxlength="12" value="'+E(i.num)+'"></label><label>Niveau affiché<input id="level" maxlength="12" value="'+E(i.level)+'"></label></div>'+ (levelLabel(i)?'<small>'+E(levelLabel(i))+(i.levelCandidate?' · Proposition Lv. '+E(i.levelCandidate):'')+'</small>':'')+(i.levelStatus==='assumed'?'<label><input id="confirmPullLevel" type="checkbox"> Niveau 1 vérifié dans le jeu</label>':'')+(i.identityStatus==='first-choice'?'<label><input id="confirmIdentity" type="checkbox"> Numéro OPTC vérifié dans le jeu</label>':'')+
  '<label>Famille d’évolution<input id="family" list="families" maxlength="75" value="'+E(i.family)+'" placeholder="Ex. série-17"><datalist id="families">'+fam.map(f=>'<option value="'+E(f)+'"></option>').join('')+'</datalist></label><small>Donne le même code aux différentes formes d’une même unité. Utilise des codes distincts pour séparer deux portraits qui se ressemblent.</small>'+
  '<div>'+[['star','★ Favori'],['favoriteChecked','Favori / non-favori vérifié dans le jeu ou par le tri'],['lock','Réserver cette copie hors favoris (Grand Large)'],['max','Améliorations utiles terminées']].map(([k,v])=>'<label><input id="'+k+'" type="checkbox" '+((k==='favoriteChecked'?favoriteChecked(i):i[k])?'checked':'')+'> '+v+'</label>').join('')+'</div><small>Une étoile de favori protège déjà la copie dans le jeu. La réservation locale est facultative et sert à écarter un exemplaire non favori des recommandations ; elle ne change rien dans OPTC.</small><small>Indice LLB : '+E(llbEstimate(i).text)+'</small><label>LLB contrôlé en jeu<select id="llbStatus">'+choices(llbChoices,llbValue(i))+'</select></label><label>Aptitudes potentielles<select id="potentialStatus">'+choices(potentialChoices,i.potentialStatus||'unknown')+'</select></label><small>'+E(favoriteText(i))+' · Le niveau, le LLB et les aptitudes restent indépendants.</small><label>Notes<input id="note" maxlength="240" value="'+E(i.note)+'" placeholder="Ex. conserver la forme 6+"></label>'+
  '<div class="row between"><button id="remove" class="red">Retirer de la box locale</button><button class="primary" id="save">Enregistrer</button></div></div>';
@@ -662,7 +772,7 @@ function edit(id){
  let n=$('num').value.trim(),f=$('family').value.trim(),newLevel=$('level').value.trim().toUpperCase();if(!validObservedLevel(newLevel)){alert('Indique un niveau de 1 à 150, MAX ou laisse vide.');return}
  if(!n&&i.sourceOmitted){alert('La capture n’est pas stockée : conserve le numéro ou actualise la fiche avec une nouvelle capture.');return}if(n&&!/^[1-9][0-9]*$/.test(n)){alert('Indique le numéro OPTC en chiffres ou laisse ce champ vide.');return}
  if(n&&f&&!/^OPTC-\d+$/.test(f)&&state.items.some(x=>x.id!==id&&x.num===n&&x.family&&known(x)!==f.toLowerCase())){alert('Ce numéro appartient déjà à une autre famille. Vérifie le numéro ou le code.');return}
- change(()=>{if(['name','num','family'].some(k=>i[k]!==$(k).value.trim()))i.auto=false;setObservedLevel(i,newLevel,newLevel===i.level?'keep':'unknown');for(let k of ['name','num','family','note'])i[k]=$(k).value.trim();let oldStar=i.star;for(let k of ['star','lock','max'])i[k]=$(k).checked;i.favoriteStatus=$('favoriteChecked').checked?(oldStar===i.star&&i.favoriteStatus==='ordered'?'ordered':'manual'):(i.star?'estimated':'unknown');setLLB(i,$('llbStatus').value);i.potentialStatus=$('potentialStatus').value;
+ change(()=>{if(['name','num','family'].some(k=>i[k]!==$(k).value.trim())||$('confirmIdentity')?.checked){i.auto=false;delete i.identityStatus;}setObservedLevel(i,newLevel,newLevel===i.level?'keep':'unknown');if($('confirmPullLevel')?.checked&&i.levelStatus==='assumed')i.levelStatus='manual';for(let k of ['name','num','family','note'])i[k]=$(k).value.trim();let oldStar=i.star;for(let k of ['star','lock','max'])i[k]=$(k).checked;i.favoriteStatus=$('favoriteChecked').checked?(oldStar===i.star&&i.favoriteStatus==='ordered'?'ordered':'manual'):(i.star?'estimated':'unknown');setLLB(i,$('llbStatus').value);i.potentialStatus=$('potentialStatus').value;
  if(n)for(let x of state.items.filter(x=>x.num===n)){if(!x.family&&f)x.family=f;if(!x.name&&i.name)x.name=i.name}
  });modal.close()
  };if(Object.keys(catalogue).length)identifyDialog(i);modal.showModal();modal.scrollTop=0
@@ -676,11 +786,11 @@ main.onchange=e=>{
 };
 main.onclick=e=>{
  let t=e.target.closest('button');if(!t)return;let d=t.dataset;
- if(d.maint){maintenanceDialog(+d.id,d.maint);return}if(d.restoreLast){restoreLastMaintenance();return}if(d.target){let i=find(+d.target);if(i){let f=familyKey(i);if(f)change(()=>{let on=!i.powerTarget;for(let x of state.items)if(familyKey(x)===f)x.powerTarget=false;i.powerTarget=on})}return}if(d.edit)edit(+d.edit);if(d.go)go(+d.go);if(d.page){page+=+d.page;list();$('tabs').scrollIntoView()}
+ if(d.paNa){let i=find(+d.paNa);if(i&&confirm('Confirmer que cette unité n’a pas d’aptitudes potentielles ? Le LLB reste indépendant.'))change(()=>{i.potentialStatus='na'});return}if(d.maint){maintenanceDialog(+d.id,d.maint);return}if(d.restoreLast){restoreLastMaintenance();return}if(d.target){let i=find(+d.target);if(i){let f=familyKey(i);if(f)change(()=>{let on=!i.powerTarget;for(let x of state.items)if(familyKey(x)===f)x.powerTarget=false;i.powerTarget=on})}return}if(d.edit)edit(+d.edit);if(d.go)go(+d.go);if(d.page){page+=+d.page;list();$('tabs').scrollIntoView()}
  if(d.del&&confirm('Retirer tous les exemplaires de cette capture de la collection locale ?'))change(()=>{state.batches=state.batches.filter(b=>b.id!==+d.del);state.items=state.items.filter(i=>i.batch!==+d.del)})
 };
 function guide(){
- main.innerHTML='<div class="panel"><div class="eyebrow">Mode d’emploi</div><h2>De la capture à la vérification en jeu</h2><p>Grand Large fonctionne localement. Les noms du catalogue restent en anglais, même si tu changes la langue de l’interface.</p><div class="note"><b>Version 2026.12.25-01.</b> Nouvelle vue compacte, contrôle groupé, rapprochement des captures et sauvegarde légère. Le japonais et le chinois simplifié sont en bêta : certains textes avancés utilisent encore l’anglais ou le français.</div><ol><li><b>Effectif.</b> Désactive les filtres inutiles. Prends des captures dans l’ordre avec une ligne commune. Renseigne la première case non favorite si tu as vérifié le tri, car les étoiles peuvent clignoter.</li><li><b>Import.</b> Ajoute les tirages ou captures de nouveaux exemplaires uniquement. Ajuste la grille et décoche les cases incomplètes ou déjà comptées. Le bouton d’alignement propose un recouvrement à vérifier.</li><li><b>Identification.</b> Le numéro OPTC identifie une forme ; le repère P0001 identifie ton exemplaire. Un portrait source reste consultable s’il a été conservé. Vérifie les propositions incertaines avant de continuer.</li><li><b>Renforcement.</b> Choisis le favori cible, contrôle le LLB, les aptitudes et la compatibilité des copies en jeu. Les réservations locales et les favoris priment sur les règles de conservation des formes. Le contrôle groupé permet de saisir plusieurs valeurs vérifiées en une fois.</li><li><b>Mise à jour.</b> Enregistre les renforcements et ventes après les avoir effectués dans OPTC. Pour une nouvelle série de captures, utilise Actualiser par captures : les numéros uniques sont proposés, mais les doublons exigent un choix. Aucune unité n’est supprimée automatiquement.</li><li><b>LLB.</b> Les niveaux 100–105, 106–110, 111–120, 121–130 et 131–150 indiquent respectivement un palier minimal de 1 à 5. Un indice ne remplace jamais un palier contrôlé en jeu. Les aptitudes potentielles restent manuelles.</li></ol><h3>Conserver son travail</h3><p>Le stockage dépend du navigateur et du chemin du fichier. Avant de changer de version, sauvegarde puis restaure ton dernier JSON ou ZIP dans le nouveau HTML. Le JSON léger ne modifie pas ta box active : il crée une copie sans certaines captures confirmées. Conserve une sauvegarde complète à part. Les fichiers légers nécessitent cette version ou une version ultérieure.</p><p>Cette distribution ne contient aucun catalogue, image du jeu ou modèle visuel. Le mode manuel fonctionne hors ligne. Un paquet local de ressources autorisées peut être ajouté à la compilation. Aucune capture n’est envoyée.</p><button class="primary" data-go="0">Retour à ma collection</button></div>'
+ main.innerHTML='<div class="panel"><div class="eyebrow">Mode d’emploi</div><h2>De la capture à la vérification en jeu</h2><p>Grand Large fonctionne localement. Les noms du catalogue restent en anglais, même si tu changes la langue de l’interface.</p><div class="note"><b>Version 2026.12.28-01.</b> Nouvelle vue mosaïque, identification groupée, niveau 1 présumé pour les tirages et ventes visuelles. Le japonais et le chinois simplifié sont en bêta : certains textes avancés utilisent encore l’anglais ou le français.</div><ol><li><b>Effectif.</b> Désactive les filtres inutiles. Prends des captures dans l’ordre avec une ligne commune. Renseigne la première case non favorite si tu as vérifié le tri, car les étoiles peuvent clignoter.</li><li><b>Import.</b> Ajoute les tirages ou captures de nouveaux exemplaires uniquement. Ajuste la grille et décoche les cases incomplètes ou déjà comptées. Le bouton d’alignement propose un recouvrement à vérifier.</li><li><b>Identification.</b> Le numéro OPTC identifie une forme ; le repère P0001 identifie ton exemplaire. Un portrait source reste consultable s’il a été conservé. Vérifie les propositions incertaines avant de continuer.</li><li><b>Renforcement.</b> Choisis le favori cible, contrôle le LLB, les aptitudes et la compatibilité des copies en jeu. Les réservations locales et les favoris priment sur les règles de conservation des formes. Le contrôle groupé permet de saisir plusieurs valeurs vérifiées en une fois.</li><li><b>Mise à jour.</b> Enregistre les renforcements et ventes après les avoir effectués dans OPTC. Pour une nouvelle série de captures, utilise Actualiser par captures : les numéros uniques sont proposés, mais les doublons exigent un choix. Aucune unité n’est supprimée automatiquement.</li><li><b>LLB.</b> Les niveaux 100–105, 106–110, 111–120, 121–130 et 131–150 indiquent respectivement un palier minimal de 1 à 5. Un indice ne remplace jamais un palier contrôlé en jeu. Les aptitudes potentielles restent manuelles.</li></ol><h3>Conserver son travail</h3><p>Le stockage dépend du navigateur et du chemin du fichier. Avant de changer de version, sauvegarde puis restaure ton dernier JSON ou ZIP dans le nouveau HTML. Le JSON léger ne modifie pas ta box active : il crée une copie sans certaines captures confirmées. Conserve une sauvegarde complète à part. Les fichiers légers nécessitent cette version ou une version ultérieure.</p><p>Cette distribution ne contient aucun catalogue, image du jeu ou modèle visuel. Le mode manuel fonctionne hors ligne. Un paquet local de ressources autorisées peut être ajouté à la compilation. Aucune capture n’est envoyée.</p><button class="primary" data-go="0">Retour à ma collection</button></div>'
 }
 // Les deux modèles utilisent les dimensions des captures d’origine. Les écarts sont mesurés entre deux coins supérieurs gauches.
 function defaults(kind,w,h){
@@ -724,7 +834,7 @@ function alignRow(img,g,tail){
 function choose(k,rec=false){if(queue.length)return;mode=k;reconcileMode=rec;reconcileBatches=[];reconcileRows=[];$('photos').value='';$('photos').click()}
 $('box').onclick=()=>choose('Box');$('reconcile').onclick=()=>choose('Box',true);$('pull').onclick=()=>choose('Tirage');$('photos').onchange=e=>start(e.target.files);
 function start(files){queue=Array.from(files).filter(f=>/^image\/(png|jpeg|webp)$/.test(f.type));if(!queue.length){tip('Choisis un fichier PNG, JPEG ou WebP');return}lockUI(true);nextFile()}
-function lockUI(active){for(let el of [...$('tabs').children,$('rescan'),$('review'),$('identify'),$('levels'),$('llbColors'),$('portraits'),$('box'),$('reconcile'),$('pull'),$('restore'),$('lightBackup')])el.disabled=active;$('undo').disabled=active||!previous}
+function lockUI(active){for(let el of [...$('tabs').children,$('rescan'),$('review'),$('identify'),$('levels'),$('llbColors'),$('portraits'),$('box'),$('reconcile'),$('pull'),$('pullLevels'),$('restore'),$('lightBackup')])el.disabled=active;$('undo').disabled=active||!previous}
 function done(){let reviewing=reconcileMode&&reconcileBatches.length>0;reconcileMode=false;queue=[];photo=null;draft=[];lockUI(false);tab=page=0;query='';filter='all';refresh();if(reviewing)startReconcileReview()}
 function advance(){queue.shift();if(queue.length)nextFile();else done()}
 async function nextFile(){
@@ -764,7 +874,7 @@ function setup(key,f){
   if(reconcileMode){stageReconciliation(chosen,f,key);tip(chosen.length+' observations préparées');advance();return}
    change(()=>{let id=state.next;state.grids[key]={...grid};
    state.batches.push({id,kind:mode,file:f.name,date:new Date().toLocaleString('fr-FR'),count:chosen.length,hash:filehash});
-   for(let v of chosen){let h=suggest(v);if(h.good)assign(v,h.id);state.items.push({...v,id:state.next++,batch:id,kind:mode})}
+   for(let v of chosen){let h=suggest(v);if(h.good)assign(v,h.id);let entry={...v,id:state.next++,batch:id,kind:mode};defaultPullLevel(entry);state.items.push(entry)}
   });tip(chosen.length+' ajouts, dont '+chosen.filter(v=>v.num).length+' identifiés');advance()
  };
  if(mode==='Box'&&(reconcileMode?reconcileBatches.length:state.batches.some(b=>b.kind==='Box'))){
@@ -810,7 +920,7 @@ function validV7Fields(i){
 }
 function validMaintenanceSnapshot(f){
  return f&&typeof f==='object'&&!Array.isArray(f)&&Object.keys(f).every(k=>snapshotKeys.includes(k))&&typeof f.level==='string'&&typeof f.max==='boolean'&&
- (f.levelStatus===undefined||['auto','verified','manual','review','unreadable'].includes(f.levelStatus))&&
+ (f.levelStatus===undefined||['auto','verified','manual','review','unreadable','assumed'].includes(f.levelStatus))&&
  (f.levelCandidate===undefined||typeof f.levelCandidate==='string')&&(f.levelConfidence===undefined||f.levelConfidence===null||Number.isFinite(f.levelConfidence))&&
  (f.llbStatus===undefined||['unknown','needs','done','na'].includes(f.llbStatus))&&validV7Fields(f)
 }
@@ -852,7 +962,7 @@ $('json').onchange=async e=>{
  let f=e.target.files[0];if(!f)return;
  try{let s=/[.]zip$/i.test(f.name)?unpackBox(await f.arrayBuffer()):JSON.parse(await f.text());if(!validate(s))throw Error();
  if(state.items.length&&!confirm('Remplacer les '+state.items.length+' exemplaires actuels par les '+s.items.length+' de cette sauvegarde ?'))return;
- change(()=>state=migrateV8(s));go(0);tip('Inventaire restauré')}
+ saleSelection.clear();change(()=>state=migrateV8(s));go(0);tip('Inventaire restauré')}
  catch{alert('Sauvegarde ZIP ou JSON invalide ou incompatible.')}
 };
 // Archive ZIP sans compression. Le type MIME doit être la première entrée ODF.
@@ -1054,20 +1164,7 @@ $('rescan').onclick=async()=>{
   modal.close();tip(take.length+' fiches mises à jour')
  }
 }
-$('identify').onclick=async()=>{
- if(!state.items.length){tip('Importe une capture ou restaure ta sauvegarde JSON.');return}
- let work=state.items.filter(i=>!i.num&&!i.family&&!i.name);
- if(!work.length){tip('Toutes les fiches sont déjà renseignées.');return}
- let changes=[],bar=$('progress');bar.hidden=false;document.body.inert=true;
- try{
-  for(let n=0;n<work.length;n++){
-   if(n%20===0){bar.textContent='Comparaison locale des portraits · '+n+' / '+work.length;await new Promise(r=>setTimeout(r,5))}
-   let i=work[n],hit=suggest(i);if(hit.good)changes.push([i,hit.id])
-  }
-  if(changes.length)change(()=>{for(let [i,k] of changes)assign(i,k)});
-  tip(changes.length+' identifications sur '+work.length+' portraits. Vérifie les fiches proposées.')
- }finally{document.body.inert=false;bar.hidden=true}
-};
+$('identify').onclick=identifyBulk; $('pullLevels').onclick=fillOldPullLevels;
 // Archive de sauvegarde sans Base64. Les JPEG et les signatures sont conservés à l’identique.
 function packBox(s){
  const files=[],sig=new Uint8Array(s.items.length*216);
@@ -1186,7 +1283,7 @@ const LANG_ROWS = [
   ["Annuler la dernière modification", "Undo last change", "直前の変更を取り消す", "撤销上次修改"],
   ["Catalogue OPTC et licence", "OPTC catalog and license", "OPTCカタログとライセンス", "OPTC 目录与许可证"],
   ["Langue", "Language", "言語", "语言"],
-  ["Entretien de la box · 2026.12.25-01", "Box maintenance · 2026.12.25-01", "ボックス管理 · 2026.12.25-01", "角色箱管理 · 2026.12.25-01"],
+  ["Entretien de la box · 2026.12.28-01", "Box maintenance · 2026.12.28-01", "ボックス管理 · 2026.12.28-01", "角色箱管理 · 2026.12.28-01"],
   ["Renforcer tes favoris avec les copies de leur lignée", "Power up favorites with copies from their evolution line", "同じ進化系統のキャラでお気に入りを強化", "使用同一进化系的角色强化收藏"],
   ["Choisis un favori comme cible et vérifie les copies compatibles dans OPTC.", "Choose a favorite as the target and verify compatible copies in OPTC.", "お気に入りを強化対象に選び、ゲーム内で素材の適合性を確認してください。", "选择收藏角色为强化目标，并在游戏中确认可用副本。"],
   ["Lignées avec favori et autres copies", "Lines with a favorite and other copies", "お気に入りと他のコピーがある系統", "含收藏及其他副本的进化系"],
@@ -1556,7 +1653,7 @@ const LANG_ROWS = [
   ["Certaines cases sont hors du cadre.", "Some cells are outside the frame.", "一部の枠が画像外です。", "部分位置超出边框。"],
   ["Vérifie les cases.", "Check the cells.", "枠を確認してください。", "请检查位置。"],
   ["Grand Large fonctionne localement. Les noms du catalogue restent en anglais, même si tu changes la langue de l’interface.", "Grand Large runs locally. Catalog names stay in English even if you change the interface language.", "Grand Largeは端末内で動作します。画面言語を変更してもカタログ名は英語のままです。", "Grand Large 在本地运行。即使切换界面语言，目录角色名仍保留英文。"],
-  ["Version 2026.12.25-01.", "Version 2026.12.25-01.", "バージョン 2026.12.25-01。", "版本 2026.12.25-01。"],
+  ["Version 2026.12.28-01.", "Version 2026.12.28-01.", "バージョン 2026.12.28-01。", "版本 2026.12.28-01。"],
   ["Nouvelle vue compacte, contrôle groupé, rapprochement des captures et sauvegarde légère. Le japonais et le chinois simplifié sont en bêta : certains textes avancés utilisent encore l’anglais ou le français.", "New compact view, bulk review, screenshot reconciliation and light backup. Japanese and Simplified Chinese are in beta: some advanced text still falls back to English or French.", "コンパクト表示、一括確認、画像照合、軽量バックアップを追加。日本語・簡体字中国語はベータ版のため、一部の詳しい説明は英語またはフランス語です。", "新增紧凑视图、批量检查、截图比对和精简备份。日语和简体中文处于测试阶段，部分高级说明仍使用英文或法文。"],
   ["Désactive les filtres inutiles. Prends des captures dans l’ordre avec une ligne commune. Renseigne la première case non favorite si tu as vérifié le tri, car les étoiles peuvent clignoter.", "Disable unnecessary filters. Take screenshots in order with an overlapping row. Enter the first non-favorite cell if sorting was verified, since stars may blink.", "不要な絞り込みを解除し、1行重ねて順番に撮影します。星は点滅するため、ソートを確認した場合は最初の非お気に入り枠を入力します。", "关闭不必要的筛选。按顺序截图，保留一行重叠。星标可能闪烁，若确认排序请填写首个非收藏位置。"],
   ["Ajoute les tirages ou captures de nouveaux exemplaires uniquement. Ajuste la grille et décoche les cases incomplètes ou déjà comptées. Le bouton d’alignement propose un recouvrement à vérifier.", "Add only recruits or screenshots of new copies. Adjust the grid and uncheck incomplete or already counted cells. The alignment button suggests an overlap to verify.", "新規取得キャラのみ追加します。グリッドを調整し、不完全・重複カウントの枠を外します。位置調整の重なり候補を確認してください。", "仅添加新招募或新副本截图。调整网格，取消勾选不完整或已计数的位置。对齐按钮会提出待确认的重叠行。"],
@@ -1578,6 +1675,8 @@ LANG_ROWS.push(
  ['Les formes et changements de type sont affichés si ton catalogue local les contient. Compare leur utilité avant toute fusion.','Forms and type changes appear if supplied by your local catalog. Compare their roles before fusion.','',''],
  ['Modèle visuel absent. Les indices numériques restent disponibles.','No visual model. Numeric clues remain available.','','']
 );
+LANG_ROWS.push(...[["Ventes","Sales","売却","出售"],["Ventes : mosaïque des surplus","Sales: surplus portrait grid","売却候補一覧","待售角色拼图"],["Mosaïque","Mosaic","モザイク","拼图"],["Compacte","Compact","コンパクト","紧凑"],["Détaillée","Detailed","詳細","详细"],["Affichage","Layout","表示","布局"],["Voir les ventes","View sales","売却候補を見る","查看待售"],["Identifier en lot","Identify in bulk","一括特定","批量识别"],["Identification groupée","Bulk identification","一括特定","批量识别"],["Calcul des premiers choix…","Finding top matches…","第一候補を計算中…","计算首选匹配…"],["Le premier choix est présélectionné. Compare les deux portraits, décoche les erreurs ou choisis une autre proposition. Aucun numéro existant n’est modifié.","The top match is preselected. Compare the portraits, uncheck errors or pick another match. Existing IDs are never changed.","",""],["Tout cocher","Select all","すべて選択","全选"],["Tout décocher","Clear all","すべて解除","取消全选"],["Catalogue","Catalog","カタログ","图鉴"],["Capture","Screenshot","スクリーンショット","截图"],["Choisir le numéro OPTC","Choose the OPTC ID","OPTC番号を選択","选择 OPTC 编号"],["J’ai vérifié les correspondances cochées.","I have checked the selected matches.","選択した候補を確認しました。","我已核对所选匹配。"],["Valider les identifications cochées","Confirm selected identifications","選択した特定を確定","确认所选识别"],["Niveau présumé (tirage)","Assumed level (pull)","推定レベル（ガチャ）","推定等级（抽卡）"],["Tirages sans niveau → Lv.1","Missing pull levels → Lv.1","ガチャの未入力レベル → Lv.1","抽卡缺失等级 → Lv.1"],["Aucun tirage sans niveau.","No pulls with missing levels.","",""],["Définir Lv.1 présumé pour tous les tirages sans niveau ? Les niveaux déjà saisis restent inchangés.","Set assumed Lv.1 for all pulls with no level? Entered levels remain unchanged.","",""],["Niveau 1 vérifié dans le jeu","Level 1 checked in-game","ゲームでレベル1を確認","已在游戏确认等级1"],["Supporter : aptitudes N/A","Supporter: abilities N/A","サポート専用：潜在能力なし","支援角色：潜能不适用"],["Confirmer que cette unité n’a pas d’aptitudes potentielles ? Le LLB reste indépendant.","Confirm this unit has no potential abilities? LLB stays independent.","",""],["Formes, protections et cible","Forms, protections and target","形態・保護・対象","形态、保护和目标"],["Surplus à examiner","Surplus to review","余剰コピー要確認","待检查多余角色"],["Copies à examiner","Copies to review","コピー要確認","待检查副本"],["Critères renseignés","Criteria recorded","条件入力済み","条件已记录"],["À vérifier davantage","Further review","追加確認","需进一步核对"],["Tous les surplus","All surplus copies","全余剰コピー","所有多余角色"],["Surplus à contrôler","Surplus to check","余剰を確認","核对多余角色"],["Vérification supplémentaire","Further verification","追加確認","进一步核对"],["Vendue en jeu","Sold in game","ゲームで売却済み","游戏中已出售"],["Type puis numéro OPTC","Type then OPTC ID","属性・OPTC番号順","属性后按编号"],["Numéro OPTC","OPTC ID","OPTC番号","OPTC 编号"],["Imports récents en premier","Newest imports first","新しいインポート順","最新导入优先"],["Imports anciens en premier","Oldest imports first","古いインポート順","最早导入优先"],["Niveau croissant","Level ascending","レベル昇順","等级升序"],["Tri","Sort","並べ替え","排序"],["Filtre","Filter","フィルター","筛选"],["copies cochées","copies checked","選択コピー","已勾选副本"],["Enregistrer les ventes effectuées","Record completed sales","売却済みを記録","记录已出售"],["Aucun surplus dans ce filtre.","No surplus in this filter.","",""],["Les propositions concernent les lignées dont la cible a ses aptitudes et son LLB terminés ou présumés terminés. Les favoris, réserves et formes à conserver restent exclus.","Suggestions cover targets with completed or inferred-complete LLB and completed/N/A potentials. Favorites, reserved copies and protected forms are excluded.","",""],["Compare les portraits avec le jeu avant de vendre. Trie par type ou par ordre d’importation pour retrouver les tirages récents. L’ordre d’importation est une approximation de l’ordre d’obtention en jeu.","Compare portraits with the game before selling. Sort by type or import order to find recent pulls. Import order only approximates acquisition order.","",""],["Tu vas uniquement archiver les exemplaires ci-dessous dans Grand Large. Aucune action n’est effectuée dans OPTC.","Only the copies below will be archived in Grand Large. No action is taken in OPTC.","",""],["J’ai déjà vendu toutes ces copies dans OPTC et vérifié les formes alternatives.","I have already sold all these copies in OPTC and checked alternative forms.","全コピーを売却し別形態も確認しました。","我已在游戏中售出这些副本并核对其他形态。"],["La sélection a changé. Vérifie les portraits.","The selection changed. Review the portraits.","",""],["Les copies ont changé. Vérifie la sélection.","The copies changed. Review the selection.","",""],["Nouvelle vue mosaïque, identification groupée, niveau 1 présumé pour les tirages et ventes visuelles.","New mosaic layout, bulk identification, assumed Lv.1 for pulls, and visual sales.","",""]]);
+LANG_ROWS.push(...[["Appliquer les choix (auto)","Apply matches (auto)","候補を自動適用","自动应用候选"],["Attribuer automatiquement les choix cochés ? Ils resteront à contrôler avant une fusion ou une vente.","Assign selected matches automatically? Review them before consuming or selling copies.","",""],["Identification auto à contrôler","Automatic ID to review","自動特定・要確認","自动识别待核对"],["Numéro OPTC vérifié dans le jeu","OPTC ID checked in game","ゲームでOPTC番号を確認","已在游戏核对编号"],["LLB à vérifier","Review LLB","LLBを確認","核对 LLB"]]);
 const langMap=new Map(LANG_ROWS.map(a=>[a[0],{en:a[1],ja:a[2]||a[1],zh:a[3]||a[1]}]));
 let uiLanguage='en';try{let l=localStorage.getItem('grandLargeLanguage');if(['fr','en','ja','zh'].includes(l))uiLanguage=l}catch{}
 const uiLocales={fr:'fr-FR',en:'en-GB',ja:'ja-JP',zh:'zh-CN'};
@@ -1603,6 +1702,7 @@ function trCore(s){
   return m[1]+L(' '+en,' '+ja,' '+zh)
  }
  if(m=s.match(/^([\d.,\s]+) copie\(s\) Lv\.1 à vérifier$/))return m[1]+L(' Lv.1 copies to review',' Lv.1コピー要確認',' 个 Lv.1 副本待检查');
+ if(m=s.match(/^(\d+) copies à examiner pour renforcer · (\d+) surplus à examiner pour vendre\. Ce ne sont pas des places garanties\.$/))return L(m[1]+' copies to review for power-up · '+m[2]+' surplus copies to review for sale. These are not guaranteed slots.',m[1]+' 件の強化候補・'+m[2]+' 件の売却候補。空き枠は未確定です。',m[1]+' 个待强化副本 · '+m[2]+' 个待出售副本。非保证空位。');
  if(m=s.match(/^(\d+) copies Lv\.1 à examiner pour renforcer · (\d+) surplus Lv\.1 à examiner pour vendre\. Ce ne sont pas des places garanties\.$/))return L(m[1]+' Lv.1 copies to review for power-up · '+m[2]+' Lv.1 surplus to review for sale. These are not guaranteed slots.',m[1]+'件のLv.1強化候補 · '+m[2]+'件のLv.1売却候補。空き枠は未確定。',m[1]+' 个 Lv.1 强化候选 · '+m[2]+' 个 Lv.1 出售候选。并非保证释放空间。');
  if(m=s.match(/^(\d+) capture\(s\) pourront être omises\. Les fiches incomplètes gardent leur image\.$/))return L(m[1]+' screenshots can be omitted. Incomplete records keep their image.',m[1]+'件の画像を省略できます。未完了の情報には画像を保持します。','可省略 '+m[1]+' 张截图。未完成的记录保留图片。');
  if(m=s.match(/^([\d.,\s]+) (?:mises à jour|mise\(s\) à jour) et (\d+) (?:ajouts enregistrés|ajout\(s\) distinct\(s\) à l’inventaire local \? Aucune suppression\.)$/))return L(m[1]+' updates and '+m[2]+' additions',m[1]+'件更新・'+m[2]+'件追加',m[1]+' 项更新，'+m[2]+' 项新增');

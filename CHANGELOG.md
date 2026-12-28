@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.28-01
+
+- Added mosaic power-up layout and visual sales dashboard with filters and sorting.
+- Added first-choice bulk identification review and assumed level 1 for pulls, preserving entered values.
+- Added explicit Supporter potential-ability N/A control; LLB is independent.
+- Preserved distinct copies for each missing alternative; released forms no longer trigger automatic reservation.
+- Existing inventory and journal formats are backward-readable by this release.
+
 ## 2026.12.25-01 — Source-only Git edition
 
 Adapted the dated local application into a Git-friendly source distribution.

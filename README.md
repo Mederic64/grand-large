@@ -2,7 +2,7 @@
 
 An independent, local-first inventory and maintenance helper for players of **ONE PIECE TREASURE CRUISE** (OPTC).
 
-**Version:** 2026.12.25-01 · Date-based release numbering: YYYY.MM.DD-NN.
+**Version:** 2026.12.28-01 · Date-based release numbering: YYYY.MM.DD-NN.
 
 Grand Large helps maintain an inventory of individual character copies, review duplicates, plan power-ups, and record actions already performed in the game. It does not connect to a game account, control the game, automate gameplay, sell characters, or execute a power-up.
 
@@ -13,9 +13,13 @@ Grand Large helps maintain an inventory of individual character copies, review d
 - Local inventory with separate instance IDs (such as P0001) and manually recorded OPTC numbers.
 - Screenshot grid cropping, visual comparison, favorite sorting, and manual level and upgrade tracking.
 - Exact-number duplicate review. With an authorized local catalog, evolution-line recommendations and alternative-form preservation are available as well.
-- Compact and detailed power-up views, page-size selection, top and bottom pagination, and bulk review of level limit break (LLB) and Potential Abilities.
+- Mosaic, compact and detailed power-up views, page-size selection, top and bottom pagination, and bulk review of level limit break (LLB) and Potential Abilities.
 - Screenshot reconciliation that proposes or accepts explicit matches and additions, without deleting units based on absence from a screenshot.
 - User-controlled reservations, completed power-up and sale records, and a journal with guarded undo and slot counts.
+- Visual sales dashboard with type/ID, import-order and level sorting. Select exact copies only after selling them in OPTC; archive in one reversible journal operation.
+- Bulk identification uses the same ranked candidates as the individual review, preselects the first match, and offers verified acceptance or explicitly marked automatic proposals. Existing IDs are preserved.
+- Newly imported pulls default to an assumed level 1; manually entered levels remain intact. A command also fills previously blank pull levels.
+- Supporter units can explicitly mark Potential Abilities not applicable without implying LLB completion.
 - JSON and ZIP backups, optional lightweight backups, and ODS spreadsheet export.
 - French and English interface, with Japanese and Simplified Chinese beta locales. Some advanced strings may fall back to English or French. Locally provided catalog names are displayed as supplied.
 
@@ -39,7 +43,7 @@ Open http://127.0.0.1:8000. The app runs in the browser; this local web server o
 python scripts/build.py
 ~~~
 
-Open dist/Grand-Large-2026.12.25-01.html. This default build also contains no catalog or game imagery. The generated dist/ directory is ignored by Git.
+Open dist/Grand-Large-2026.12.28-01.html. This default build also contains no catalog or game imagery. The generated dist/ directory is ignored by Git.
 
 ### Optional private resource pack
 
@@ -49,7 +53,7 @@ If you have a resource pack that you are authorized to use, put it in the ignore
 python scripts/build.py --resources private/resources.json
 ~~~
 
-The output is dist/Grand-Large-2026.12.25-01-local.html. It is a **private build**, not a public release. The build process does not fetch files or evaluate external resource code.
+The output is dist/Grand-Large-2026.12.28-01-local.html. It is a **private build**, not a public release. The build process does not fetch files or evaluate external resource code.
 
 If you already hold an earlier standalone Grand Large HTML containing compatible resource literals, and are authorized to use that material, the local migration helper can separate only its resource tables and models without bringing inventory records into the source repository:
 
@@ -101,6 +105,7 @@ dist/                  Generated builds (ignored)
 python scripts/audit_repo.py
 python -m unittest discover -s tests
 node --check src/app.js
+node --test tests/maintenance.test.cjs
 python scripts/build.py
 ~~~
 
@@ -108,7 +113,7 @@ The check script flags common accidental image, inventory, secret and large-payl
 
 ## Publishing to Git
 
-Start a **fresh repository** from these source files, not from an existing personal HTML, backup, workspace or old Git history. Before the first commit, review the files to be staged and use your public nickname and GitHub-provided noreply commit email if you wish to keep your real email private.
+For a new project, initialize Git from this source-only tree; never initialize from a personal HTML, backup, or unrelated directory. If you already have a Grand Large repository, copy the changed source files into the existing checkout and commit normally; do not reinitialize or overwrite its Git history. Before committing, review staged files and use a GitHub-provided noreply email if desired.
 
 ~~~sh
 git init -b main
